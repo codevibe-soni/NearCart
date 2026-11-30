@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 
 export function SearchBar({ value, onChange, onSubmit, placeholder = 'Search products, shops...' }) {
   const handleSubmit = (e) => {
@@ -260,9 +260,9 @@ export function getShopClosureDetails(shop) {
           isOpen: false,
           isClosed: true,
           closureType: 'HOURS',
-          reason: `Closed • Opens at ${openFormatted}`,
-          rawReason: `Outside operating hours (${openFormatted} – ${closeFormatted})`,
-          notificationMessage: `This shop is currently closed. Normal operating hours are ${openFormatted} – ${closeFormatted}. Please visit again when the shop opens.`,
+          reason: `Closed â€¢ Opens at ${openFormatted}`,
+          rawReason: `Outside operating hours (${openFormatted} â€“ ${closeFormatted})`,
+          notificationMessage: `This shop is currently closed. Normal operating hours are ${openFormatted} â€“ ${closeFormatted}. Please visit again when the shop opens.`,
           date: localDate,
           dayName: localDayName,
         };
@@ -367,7 +367,7 @@ export function ShopCard({ shop, onClick, promotions = [] }) {
               {shop.name}
             </h4>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              {shop.category?.name || 'General Store'}{shop.foodType ? ` • ${shop.foodType}` : ''}
+              {shop.category?.name || 'General Store'}{shop.foodType ? ` â€¢ ${shop.foodType}` : ''}
             </span>
           </div>
         </div>
@@ -401,23 +401,11 @@ export function ShopCard({ shop, onClick, promotions = [] }) {
       </div>
 
       <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.85rem', flex: 1, lineHeight: '1.4' }}>
-          {shop.description || 'Campus shop providing essential goods.'}
-        </p>
-        {/* Promotion badges */}
-        {promotions.map((p) => (
-          <DiscountBadge
-            key={p._id}
-            discountType={p.discountType}
-            discountValue={p.discountValue}
-            maximumDiscount={p.maximumDiscount || 0}
-          />
-        ))}
         {shop.description || 'Campus shop providing essential goods.'}
       </p>
-
-      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-        <span>🕐</span>
-        <span>{hasTiming ? `${openTimeFormatted} – ${closeTimeFormatted}` : 'Hours not set'}</span>
+<div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+        <span>ðŸ•</span>
+        <span>{hasTiming ? `${openTimeFormatted} â€“ ${closeTimeFormatted}` : 'Hours not set'}</span>
       </div>
 
       <div
@@ -431,11 +419,10 @@ export function ShopCard({ shop, onClick, promotions = [] }) {
           paddingTop: '0.75rem',
         }}
       >
-        <span>⭐ {shop.rating?.toFixed(1) || '4.5'} ({shop.totalRatings || 0})</span>
-        <span>Delivery: ₹{shop.deliveryFee || 0}</span>
+        <span>â­ {shop.rating?.toFixed(1) || '4.5'} ({shop.totalRatings || 0})</span>
+        <span>Delivery: â‚¹{shop.deliveryFee || 0}</span>
       </div>
-    </div >
-    </div >
+    </div>
   );
 }
 
@@ -492,7 +479,7 @@ export function ClosedShopModal({ shop, isOpen, onClose, onBrowseMenu }) {
             fontSize: '1.75rem',
           }}
         >
-          🔒
+          ðŸ”’
         </div>
 
         <h3 style={{ fontSize: '1.35rem', fontWeight: '800', color: '#1e293b', marginBottom: '0.4rem' }}>
@@ -679,11 +666,11 @@ export const ProductCard = React.memo(function ProductCard({ product, onClick, o
       {/* Price & Discount */}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.35rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
         <span style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-primary, #0f172a)' }}>
-          ₹{hasDiscount ? product.discountPrice : product.price}
+          â‚¹{hasDiscount ? product.discountPrice : product.price}
         </span>
         {hasDiscount && (
           <span style={{ fontSize: '0.725rem', color: 'var(--text-muted, #94a3b8)', textDecoration: 'line-through' }}>
-            ₹{product.price}
+            â‚¹{product.price}
           </span>
         )}
         {product.unit && <span style={{ fontSize: '0.68rem', color: 'var(--text-muted, #94a3b8)' }}>/ {product.unit}</span>}
@@ -697,7 +684,7 @@ export const ProductCard = React.memo(function ProductCard({ product, onClick, o
 
       {Number(product.packingCharges) > 0 && (
         <span style={{ fontSize: '0.625rem', color: '#0369a1', background: '#e0f2fe', padding: '0.1rem 0.35rem', borderRadius: '0.2rem', marginBottom: '0.35rem', display: 'inline-block', width: 'fit-content' }}>
-          Packing: ₹{product.packingCharges} / item
+          Packing: â‚¹{product.packingCharges} / item
         </span>
       )}
 

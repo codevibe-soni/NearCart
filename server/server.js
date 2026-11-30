@@ -1,10 +1,11 @@
+import './config/env.js';
 import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import dotenv from 'dotenv';
 
 import connectDB from './config/db.js';
+import { createCorsOptions } from './config/cors.js';
 import { initSocket } from './config/socket.js';
 import cloudinary from './config/cloudinary.js';
 
@@ -33,12 +34,6 @@ import {
 } from './middleware/errorHandler.js';
 
 // ===============================
-// LOAD ENVIRONMENT VARIABLES
-// ===============================
-
-dotenv.config();
-
-// ===============================
 // EXPRESS APP
 // ===============================
 
@@ -55,37 +50,14 @@ const httpServer = http.createServer(app);
 // CORS
 // ===============================
 
-const allowedOrigins = [
-  // Production frontend – explicit URL (no trailing slash)
-  process.env.CLIENT_URL || 'https://nearcart.pages.dev',
-  // Development localhost origins – only when not in production
-  ...(process.env.NODE_ENV !== 'production'
-    ? [
-        'http://localhost:5173',
-        'http://localhost:3000',
-        'http://127.0.0.1:5173',
-      ]
-    : []),
-].map(origin => origin.replace(/\/$/, ''));
-
-const corsOptions = {
-  origin: (origin, callback) => {
-    // Allow same‑origin requests or those in the whitelist
-    if (!origin || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    // Reject all others
-    return callback(new Error('Not allowed by CORS'));
-  },
-  credentials: true,
-  optionsSuccessStatus: 200,
-};
+const corsOptions = createCorsOptions(process.env);
 
 // ===============================
 // MIDDLEWARE
 // ===============================
 
 app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 app.use(
   express.json({

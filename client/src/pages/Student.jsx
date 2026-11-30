@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getCategories, getShops } from '../services/studentService';
@@ -15,6 +15,7 @@ import heroPoster from '../assets/hero-poster.jpg';
 import './Student.css';
 
 export default function Student() {
+  const [shops, setShops] = useState([]);
   // State for dismissed promotion IDs
   const [dismissedIds, setDismissedIds] = useState([]);
   // Map of shopId -> promotions array
@@ -64,7 +65,7 @@ export default function Student() {
   // Initial load and when shops or dismissedIds change
   useEffect(() => {
     fetchAllPromotions();
-    const interval = setInterval(fetchAllPromotions, 30000); // 30‑second polling
+    const interval = setInterval(fetchAllPromotions, 30000); // 30â€‘second polling
     return () => clearInterval(interval);
   }, [shops, dismissedIds]);
   const { user } = useAuth();
@@ -73,7 +74,6 @@ export default function Student() {
 
   const initialSearch = searchParams.get('search') || '';
 
-  const [shops, setShops] = useState([]);
   const [categories, setCategories] = useState([]);
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [submittedSearch, setSubmittedSearch] = useState(initialSearch);
@@ -93,7 +93,7 @@ export default function Student() {
     // Otherwise try matching by name (case-insensitive)
     const byName = catList.find((c) => c.name.toLowerCase() === catParam.trim().toLowerCase());
     if (byName) return byName._id;
-    return ''; // Unknown category — treat as "All"
+    return ''; // Unknown category â€” treat as "All"
   };
 
   // Helper: get category name from ID for URL display
@@ -114,7 +114,7 @@ export default function Student() {
 
   // Sync state from URL parameters when URL changes (e.g. back/forward nav)
   useEffect(() => {
-    if (!categoriesLoaded) return; // Wait until categories are loaded to resolve names→IDs
+    if (!categoriesLoaded) return; // Wait until categories are loaded to resolve namesâ†’IDs
     const catParam = searchParams.get('category') || '';
     const q = searchParams.get('search') || '';
     const resolvedId = resolveCategoryId(catParam, categories);
@@ -134,7 +134,7 @@ export default function Student() {
         if (!cancelled && catRes.success) {
           const catList = catRes.categories || [];
           setCategories(catList);
-          // Resolve initial URL category param → ObjectId
+          // Resolve initial URL category param â†’ ObjectId
           const urlCatParam = searchParams.get('category') || '';
           const resolvedId = resolveCategoryId(urlCatParam, catList);
           setSelectedCategory(resolvedId);

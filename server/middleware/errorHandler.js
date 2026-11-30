@@ -1,6 +1,9 @@
 // Centralized error handling middleware
 export const errorHandler = (err, req, res, next) => {
-  const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  const statusCode =
+    res.statusCode !== 200
+      ? res.statusCode
+      : err.statusCode || err.status || 500;
 
   console.error(`[Error] ${req.method} ${req.url}:`, err.message);
 
