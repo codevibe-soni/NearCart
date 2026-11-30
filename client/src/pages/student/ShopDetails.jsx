@@ -4,9 +4,25 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { getShopById, getProducts } from '../../services/studentService';
 import { ProductCard, LoadingSpinner, EmptyState, SearchBar, formatTimeAMPM, isShopOpen, getShopClosedReason } from '../../components/StudentUIComponents';
 import { Store, ArrowLeft, Phone, MapPin, Star, Clock } from 'lucide-react';
+import DiscountBadge from '../../components/DiscountBadge';
+import PromotionPopup from '../../components/PromotionPopup';
 import api from '../../services/api';
 
-
+export default function ShopDetails() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialSearch = searchParams.get('search') || '';
+  const [shop, setShop] = useState(null);
+  const [products, setProducts] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0, limit: 24 });
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [submittedSearch, setSubmittedSearch] = useState(initialSearch);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [promotions, setPromotions] = useState([]);
 
   const dismissedRef = useRef([]);
   const timersRef = useRef(new Map());
@@ -61,22 +77,6 @@ import api from '../../services/api';
       console.error('Dismiss error', err);
     }
   };
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialSearch = searchParams.get('search') || '';
-  const [shop, setShop] = useState(null);
-  const [products, setProducts] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0, limit: 24 });
-  const [searchInput, setSearchInput] = useState(initialSearch);
-  const [submittedSearch, setSubmittedSearch] = useState(initialSearch);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [productsLoading, setProductsLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  const dismissedRef = useRef([]);
-  const timersRef = useRef(new Map());
 
 
 
@@ -221,7 +221,7 @@ import api from '../../services/api';
           <div style={{ flex: 1, minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem', flexWrap: 'wrap', minWidth: 0 }}>
               <h1 style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--text-primary)', margin: 0, overflowWrap: 'anywhere', wordBreak: 'break-word', minWidth: 0 }}>
-
+                {shop.name}
               </h1>
               {/* Promotion badge on detail header */}
               {promotions.map((p) => (
@@ -232,8 +232,6 @@ import api from '../../services/api';
                   maximumDiscount={p.maximumDiscount || 0}
                 />
               ))}
-
-              </h1>
               <span
                 style={{
                   padding: '0.2rem 0.6rem',
@@ -328,7 +326,7 @@ import api from '../../services/api';
           </div>
           <div>
             <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '800', color: '#991b1b' }}>
- is Currently Closed
+              {shop.name} is Currently Closed
             </h4>
             <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: '#b91c1c' }}>
               {closedReason ? (

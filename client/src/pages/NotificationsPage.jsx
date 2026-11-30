@@ -323,6 +323,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useNotifications } from '../context/NotificationContext';
+import NotificationCard from '../components/NotificationCard';
 import {
   Bell,
   CheckCheck,
@@ -722,119 +723,12 @@ export default function NotificationsPage() {
           }}
         >
           {notifications.map((notification) => (
-            <div
+            <NotificationCard
               key={notification._id}
-              onClick={() =>
-                handleNotificationClick(notification)
-              }
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '1rem',
-                padding: '1rem 1.25rem',
-                borderRadius: '0.85rem',
-                background: notification.isRead
-                  ? 'var(--surface)'
-                  : 'rgba(56, 189, 248, 0.06)',
-                border: notification.isRead
-                  ? '1px solid var(--border-color)'
-                  : '1px solid rgba(56, 189, 248, 0.3)',
-                cursor: notification.relatedOrder
-                  ? 'pointer'
-                  : 'default',
-                transition: 'all 0.2s ease',
-                position: 'relative',
-              }}
-            >
-              {!notification.isRead && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '1.1rem',
-                    right: '1.1rem',
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    background: 'var(--primary)',
-                  }}
-                />
-              )}
-
-              <div
-                style={{
-                  padding: '0.6rem',
-                  borderRadius: '0.5rem',
-                  background: 'rgba(255,255,255,0.05)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginTop: '0.1rem',
-                }}
-              >
-                {getNotificationIcon(notification.type)}
-              </div>
-
-              <div style={{ flex: 1 }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'baseline',
-                    marginBottom: '0.3rem',
-                  }}
-                >
-                  <h4
-                    style={{
-                      margin: 0,
-                      fontSize: '0.95rem',
-                      fontWeight: notification.isRead
-                        ? '600'
-                        : '700',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {notification.title}
-                  </h4>
-
-                  <span
-                    style={{
-                      fontSize: '0.75rem',
-                      color: 'var(--text-muted)',
-                      marginRight: notification.isRead
-                        ? 0
-                        : '1rem',
-                    }}
-                  >
-                    {formatTimestamp(notification.createdAt)}
-                  </span>
-                </div>
-
-                <p
-                  style={{
-                    margin: 0,
-                    fontSize: '0.875rem',
-                    color: 'var(--text-secondary)',
-                    lineHeight: '1.4',
-                  }}
-                >
-                  {notification.message}
-                </p>
-
-                {notification.relatedOrder && (
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      marginTop: '0.5rem',
-                      fontSize: '0.78rem',
-                      color: 'var(--primary)',
-                      fontWeight: '600',
-                    }}
-                  >
-                    View Order Details →
-                  </span>
-                )}
-              </div>
-            </div>
+              notification={notification}
+              compact={false}
+              onNotificationClick={handleNotificationClick}
+            />
           ))}
         </div>
       )}

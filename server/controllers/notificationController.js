@@ -1,5 +1,7 @@
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
+import Order from '../models/Order.js';
+import Shop from '../models/Shop.js';
 import { sendPushToTokens, getFirebaseAdminStatus } from '../services/pushNotificationService.js';
 import mongoose from 'mongoose';
 
@@ -11,6 +13,14 @@ import mongoose from 'mongoose';
 export const getUserNotifications = async (req, res, next) => {
   try {
     const notifications = await Notification.find({ user: req.user._id })
+      .populate({
+        path: 'relatedOrder',
+        select: 'orderNumber orderStatus totalAmount shop user customerPhone createdAt',
+        populate: [
+          { path: 'shop', select: 'name' },
+          { path: 'user', select: 'name phone' },
+        ],
+      })
       .sort({ createdAt: -1 })
       .limit(50);
 
@@ -75,6 +85,15 @@ export const markAsRead = async (req, res, next) => {
 
     notification.isRead = true;
     await notification.save();
+
+    await notification.populate({
+      path: 'relatedOrder',
+      select: 'orderNumber orderStatus totalAmount shop user customerPhone createdAt',
+      populate: [
+        { path: 'shop', select: 'name' },
+        { path: 'user', select: 'name phone' },
+      ],
+    });
 
     return res.status(200).json({
       success: true,

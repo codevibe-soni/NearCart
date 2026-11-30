@@ -1111,7 +1111,7 @@ export const updateOrderStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Shop not found' });
     }
 
-    const order = await Order.findOne({ _id: id, shop: shop._id });
+    let order = await Order.findOne({ _id: id, shop: shop._id });
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found or does not belong to your shop' });
     }
@@ -1131,12 +1131,29 @@ export const updateOrderStatus = async (req, res, next) => {
     }
 
     const previousStatus = order.orderStatus;
-    order.orderStatus = orderStatus;
+    const updateFields = { orderStatus };
     if (cancellationReason) {
-      order.cancellationReason = cancellationReason.trim();
+      updateFields.cancellationReason = cancellationReason.trim();
     }
 
-    await order.save();
+    // Atomic status update to prevent race conditions during concurrent acceptance
+    const updatedOrder = await Order.findOneAndUpdate(
+      { _id: id, shop: shop._id, orderStatus: previousStatus },
+      { $set: updateFields },
+      { new: true }
+    );
+
+    if (!updatedOrder) {
+      const freshOrder = await Order.findOne({ _id: id, shop: shop._id });
+      const currentStatus = freshOrder ? freshOrder.orderStatus : 'UNKNOWN';
+      const freshAllowed = ALLOWED_SHOP_TRANSITIONS[currentStatus] || [];
+      return res.status(400).json({
+        success: false,
+        message: `Shopkeepers cannot transition status from ${currentStatus} to ${orderStatus}. Allowed transitions: ${freshAllowed.join(', ')}`,
+      });
+    }
+
+    order = updatedOrder;
 
     // Stock Restoration: If order transitioned to CANCELLED or SHOP_REJECTED from an active state, restore inventory
     if (['CANCELLED', 'SHOP_REJECTED'].includes(orderStatus) && !['CANCELLED', 'SHOP_REJECTED'].includes(previousStatus)) {

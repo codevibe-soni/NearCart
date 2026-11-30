@@ -7,8 +7,8 @@ async function runComprehensiveVerification() {
 
   try {
     const timestamp = Date.now();
-    const adminEmail = 'nearcart7889@gamil.com';
-    const adminPassword = 'Satyam@788058';
+    const adminEmail = 'admin@campuscart.com';
+    const adminPassword = 'Password123!';
 
     // Login as Admin
     console.log('1. Logging in as Admin...');

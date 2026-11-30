@@ -28,6 +28,7 @@ import PwaInstallBanner from '../components/PwaInstallBanner';
 import MobileBottomNav from '../components/MobileBottomNav';
 import { registerPwaInstallation } from '../utils/pwaInstallTracker';
 import AutoReviewPopup from '../components/AutoReviewPopup';
+import NotificationCard from '../components/NotificationCard';
 
 export default function MainLayout() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -298,29 +299,12 @@ export default function MainLayout() {
                           </div>
                         ) : (
                           recentNotifications.map((n) => (
-                            <div
+                            <NotificationCard
                               key={n._id}
-                              onClick={() => handleNotificationClick(n)}
-                              style={{
-                                padding: '0.75rem 1rem',
-                                borderBottom: '1px solid var(--border-color)',
-                                background: n.isRead ? 'transparent' : '#f0f9ff',
-                                cursor: 'pointer',
-                                transition: 'background 0.2s',
-                              }}
-                            >
-                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
-                                <span style={{ fontSize: '0.8rem', fontWeight: n.isRead ? '600' : '700', color: 'var(--text-primary)' }}>
-                                  {n.title}
-                                </span>
-                                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                                  {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                </span>
-                              </div>
-                              <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: '1.3' }}>
-                                {n.message}
-                              </p>
-                            </div>
+                              notification={n}
+                              compact={true}
+                              onNotificationClick={handleNotificationClick}
+                            />
                           ))
                         )}
                       </div>
