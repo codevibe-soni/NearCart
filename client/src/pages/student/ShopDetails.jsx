@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   getPromotionsForShop,
   getDismissedPromotions,
@@ -429,7 +429,7 @@ export default function ShopDetails() {
                 }}
               >
                 <span style={{ fontSize: '0.85rem', flexShrink: 0 }}>
-                  ðŸ”´
+                  🔒
                 </span>
 
                 <span
@@ -486,7 +486,7 @@ export default function ShopDetails() {
                     <>
                       Opening Hours:{' '}
                       <strong>
-                        {openTimeFormatted} â€“ {closeTimeFormatted}
+                        {openTimeFormatted} – {closeTimeFormatted}
                       </strong>
                     </>
                   ) : (
@@ -562,7 +562,7 @@ export default function ShopDetails() {
               boxShadow: '0 2px 8px rgba(220, 38, 38, 0.15)',
             }}
           >
-            <span style={{ fontSize: '1.2rem' }}>ðŸ”´</span>
+            <span style={{ fontSize: '1.2rem' }}>🔒</span>
           </div>
 
           <div>

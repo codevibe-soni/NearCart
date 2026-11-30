@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 
 export function SearchBar({ value, onChange, onSubmit, placeholder = 'Search products, shops...' }) {
   const handleSubmit = (e) => {
@@ -260,9 +260,9 @@ export function getShopClosureDetails(shop) {
           isOpen: false,
           isClosed: true,
           closureType: 'HOURS',
-          reason: `Closed â€¢ Opens at ${openFormatted}`,
-          rawReason: `Outside operating hours (${openFormatted} â€“ ${closeFormatted})`,
-          notificationMessage: `This shop is currently closed. Normal operating hours are ${openFormatted} â€“ ${closeFormatted}. Please visit again when the shop opens.`,
+          reason: `Closed • Opens at ${openFormatted}`,
+          rawReason: `Outside operating hours (${openFormatted} – ${closeFormatted})`,
+          notificationMessage: `This shop is currently closed. Normal operating hours are ${openFormatted} – ${closeFormatted}. Please visit again when the shop opens.`,
           date: localDate,
           dayName: localDayName,
         };
@@ -296,14 +296,7 @@ export function isShopOpen(shop) {
   return !getShopClosureDetails(shop).isClosed;
 }
 
-
-
 export function ShopCard({ shop, onClick, promotions = [] }) {
-
-
-
-
-
   const hasTiming = Boolean(shop.openingTime && shop.closingTime);
   const currentlyOpen = isShopOpen(shop);
   const closedReason = !currentlyOpen ? getShopClosedReason(shop) : null;
@@ -367,7 +360,7 @@ export function ShopCard({ shop, onClick, promotions = [] }) {
               {shop.name}
             </h4>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              {shop.category?.name || 'General Store'}{shop.foodType ? ` â€¢ ${shop.foodType}` : ''}
+              {shop.category?.name || 'General Store'}{shop.foodType ? ` • ${shop.foodType}` : ''}
             </span>
           </div>
         </div>
@@ -403,9 +396,9 @@ export function ShopCard({ shop, onClick, promotions = [] }) {
       <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.85rem', flex: 1, lineHeight: '1.4' }}>
         {shop.description || 'Campus shop providing essential goods.'}
       </p>
-<div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-        <span>ðŸ•</span>
-        <span>{hasTiming ? `${openTimeFormatted} â€“ ${closeTimeFormatted}` : 'Hours not set'}</span>
+      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+        <span>🕒</span>
+        <span>{hasTiming ? `${openTimeFormatted} – ${closeTimeFormatted}` : 'Hours not set'}</span>
       </div>
 
       <div
@@ -419,8 +412,8 @@ export function ShopCard({ shop, onClick, promotions = [] }) {
           paddingTop: '0.75rem',
         }}
       >
-        <span>â­ {shop.rating?.toFixed(1) || '4.5'} ({shop.totalRatings || 0})</span>
-        <span>Delivery: â‚¹{shop.deliveryFee || 0}</span>
+        <span>★ {shop.rating?.toFixed(1) || '4.5'} ({shop.totalRatings || 0})</span>
+        <span>Delivery: ₹{shop.deliveryFee || 0}</span>
       </div>
     </div>
   );
@@ -479,7 +472,7 @@ export function ClosedShopModal({ shop, isOpen, onClose, onBrowseMenu }) {
             fontSize: '1.75rem',
           }}
         >
-          ðŸ”’
+          🔒
         </div>
 
         <h3 style={{ fontSize: '1.35rem', fontWeight: '800', color: '#1e293b', marginBottom: '0.4rem' }}>
@@ -546,7 +539,6 @@ export function ClosedShopModal({ shop, isOpen, onClose, onBrowseMenu }) {
     </div>
   );
 }
-
 
 export const ProductCard = React.memo(function ProductCard({ product, onClick, onShopClick }) {
   const hasDiscount = product.discountPrice !== undefined && product.discountPrice !== null && product.discountPrice < product.price;
@@ -666,11 +658,11 @@ export const ProductCard = React.memo(function ProductCard({ product, onClick, o
       {/* Price & Discount */}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.35rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
         <span style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-primary, #0f172a)' }}>
-          â‚¹{hasDiscount ? product.discountPrice : product.price}
+          ₹{hasDiscount ? product.discountPrice : product.price}
         </span>
         {hasDiscount && (
           <span style={{ fontSize: '0.725rem', color: 'var(--text-muted, #94a3b8)', textDecoration: 'line-through' }}>
-            â‚¹{product.price}
+            ₹{product.price}
           </span>
         )}
         {product.unit && <span style={{ fontSize: '0.68rem', color: 'var(--text-muted, #94a3b8)' }}>/ {product.unit}</span>}
@@ -684,7 +676,7 @@ export const ProductCard = React.memo(function ProductCard({ product, onClick, o
 
       {Number(product.packingCharges) > 0 && (
         <span style={{ fontSize: '0.625rem', color: '#0369a1', background: '#e0f2fe', padding: '0.1rem 0.35rem', borderRadius: '0.2rem', marginBottom: '0.35rem', display: 'inline-block', width: 'fit-content' }}>
-          Packing: â‚¹{product.packingCharges} / item
+          Packing: ₹{product.packingCharges} / item
         </span>
       )}
 
@@ -740,14 +732,13 @@ export function LoadingSpinner() {
 export function EmptyState({ message, onReset }) {
   return (
     <div className="glass-card" style={{ textAlign: 'center', padding: '3rem 1.5rem', margin: '2rem 0' }}>
-      <h3 style={{ fontSize: '1.25rem', color: 'var(--text-primary)', marginBottom: '0.5rem' }}>No Items Found</h3>
-      <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>{message}</p>
-      {onReset && (
-        <button onClick={onReset} className="btn-secondary">
-          Reset Search & Filters
-        </button>
-      )}
+        <h3 style={{ fontSize: '1.25rem', color: 'var(--text-primary)', marginBottom: '0.5rem' }}>No Items Found</h3>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>{message}</p>
+        {onReset && (
+          <button onClick={onReset} className="btn-secondary">
+            Reset Search & Filters
+          </button>
+        )}
     </div>
   );
 }
-
