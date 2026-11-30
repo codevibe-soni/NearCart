@@ -15,8 +15,8 @@ async function runMultiShopVerification() {
     console.log('1. Registering Primary Shopkeeper account...');
     // Login as admin or create user directly with SHOPKEEPER role
     const adminLogin = await axios.post(`${API}/auth/login`, {
-      email: 'nearcart7889@gamil.com',
-      password: 'Satyam@788058',
+      email: 'admin@campuscart.com',
+      password: 'Password123!',
     });
     const adminCookie = adminLogin.headers['set-cookie'] ? adminLogin.headers['set-cookie'][0] : '';
     const adminHeaders = { headers: { Cookie: adminCookie } };

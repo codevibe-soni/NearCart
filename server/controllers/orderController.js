@@ -598,11 +598,20 @@ const totalAmount = Math.max(
     };
 
     // Attempt transaction if supported by MongoDB deployment (replica set)
-    try {
-      session = await mongoose.startSession();
-      session.startTransaction();
-      useTransaction = true;
-    } catch (txErr) {
+    const isReplicaSet = Boolean(
+      mongoose.connection?.client?.topology?.description?.setName ||
+      ['ReplicaSetWithPrimary', 'Sharded'].includes(mongoose.connection?.client?.topology?.description?.type)
+    );
+    if (isReplicaSet) {
+      try {
+        session = await mongoose.startSession();
+        session.startTransaction();
+        useTransaction = true;
+      } catch (txErr) {
+        session = null;
+        useTransaction = false;
+      }
+    } else {
       session = null;
       useTransaction = false;
     }
@@ -759,7 +768,7 @@ try {
     const shopkeeperNotification = await Notification.create({
       user: shop.owner,
       title: 'New Order Received',
-      message: `New order ${order.orderNumber} has been placed for your shop.`,
+      message: `New order ${order.orderNumber} has been placed for ${shop.name || 'your shop'}.`,
       type: 'ORDER',
       relatedOrder: order._id,
       isRead: false,
@@ -796,6 +805,27 @@ try {
     const io = getIO();
 
     for (const notification of notifications) {
+      let relatedOrderPayload = notification.relatedOrder;
+      if (order && notification.relatedOrder && notification.relatedOrder.toString() === order._id.toString()) {
+        relatedOrderPayload = {
+          _id: order._id,
+          orderNumber: order.orderNumber,
+          orderStatus: order.orderStatus,
+          totalAmount: order.totalAmount,
+          shop: {
+            _id: shop._id,
+            name: shop.name,
+          },
+          user: {
+            _id: req.user._id,
+            name: req.user.name,
+            phone: cleanPhone || req.user.phone || '',
+          },
+          customerPhone: cleanPhone || req.user.phone || '',
+          createdAt: order.createdAt,
+        };
+      }
+
       io.to(`user:${notification.user.toString()}`).emit(
         'notification:new',
         {
@@ -803,7 +833,7 @@ try {
           title: notification.title,
           message: notification.message,
           type: notification.type,
-          relatedOrder: notification.relatedOrder,
+          relatedOrder: relatedOrderPayload,
           isRead: notification.isRead,
           createdAt: notification.createdAt,
         }
@@ -906,8 +936,9 @@ try {
       pushTasks.push(
         sendPushToUser(shop.owner, {
           title: 'New Order Received',
-          body: `New order ${order.orderNumber} has been placed for your shop.`,
+          body: `New order ${order.orderNumber} has been placed for ${shop.name || 'your shop'}.`,
           orderId: order._id,
+          shopName: shop.name,
           type: 'ORDER',
           url: `/orders/${order._id}`,
         }).then((res) => ({ role: 'Shopkeeper', res }))
