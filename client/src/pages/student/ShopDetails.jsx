@@ -524,12 +524,12 @@ export default function ShopDetails() {
               )}
 
               <span>
-                â­ {shop.rating?.toFixed(1) || '4.5'} ({shop.totalRatings || 0}{' '}
+                ★ {shop.rating?.toFixed(1) || '4.5'} ({shop.totalRatings || 0}{' '}
                 ratings)
               </span>
 
-              <span>Min Order: â‚¹{shop.minimumOrderAmount || 0}</span>
-              <span>Delivery: â‚¹{shop.deliveryFee || 0}</span>
+              <span>Min Order: ₹{shop.minimumOrderAmount || 0}</span>
+              <span>Delivery: ₹{shop.deliveryFee || 0}</span>
             </div>
           </div>
         </div>
