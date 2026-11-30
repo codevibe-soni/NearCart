@@ -156,6 +156,26 @@ export const NotificationProvider = ({ children }) => {
           setUnreadCount((prev) => prev + 1);
         });
 
+        socketInstance.on('order:updated', (data) => {
+          console.log('🔔 [Realtime] order:updated in NotificationContext:', data);
+          if (!data?.orderId) return;
+          setNotifications((prev) =>
+            prev.map((notif) => {
+              const orderId = notif.relatedOrder?._id || notif.relatedOrder;
+              if (orderId && orderId.toString() === data.orderId.toString()) {
+                const updatedRelated = typeof notif.relatedOrder === 'object'
+                  ? { ...notif.relatedOrder, orderStatus: data.orderStatus }
+                  : { _id: data.orderId, orderStatus: data.orderStatus };
+                return {
+                  ...notif,
+                  relatedOrder: updatedRelated,
+                };
+              }
+              return notif;
+            })
+          );
+        });
+
         socketInstance.on('disconnect', (reason) => {
           console.log(
             '🔌 Notification socket disconnected:',
@@ -175,6 +195,7 @@ export const NotificationProvider = ({ children }) => {
     return () => {
       if (socketInstance) {
         socketInstance.off('notification:new');
+        socketInstance.off('order:updated');
         socketInstance.off('connect');
         socketInstance.off('connect_error');
         socketInstance.off('disconnect');
@@ -183,6 +204,31 @@ export const NotificationProvider = ({ children }) => {
       }
     };
   }, [isAuthenticated, user?._id]);
+
+  const acceptOrder = async (orderId, shopId) => {
+    const shopParam = shopId ? `?shopId=${shopId}` : '';
+    const res = await api.patch(`/shopkeeper/orders/${orderId}/status${shopParam}`, {
+      orderStatus: 'SHOP_ACCEPTED',
+    });
+    if (res && res.success) {
+      setNotifications((prev) =>
+        prev.map((notif) => {
+          const notifOrderId = notif.relatedOrder?._id || notif.relatedOrder;
+          if (notifOrderId && notifOrderId.toString() === orderId.toString()) {
+            const updatedRelated = typeof notif.relatedOrder === 'object'
+              ? { ...notif.relatedOrder, orderStatus: 'SHOP_ACCEPTED' }
+              : { _id: orderId, orderStatus: 'SHOP_ACCEPTED' };
+            return {
+              ...notif,
+              relatedOrder: updatedRelated,
+            };
+          }
+          return notif;
+        })
+      );
+    }
+    return res;
+  };
 
   return (
     <NotificationContext.Provider
@@ -197,6 +243,7 @@ export const NotificationProvider = ({ children }) => {
         markAsRead,
         markAllAsRead,
         setNotifications,
+        acceptOrder,
       }}
     >
       {children}
