@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getCategories, getShops } from '../services/studentService';
+import { getPromotionsForShop } from '../services/promotionService';
+import { getDismissedPromotions } from '../services/promotionService';
 import {
   SearchBar,
   CategoryCard,
@@ -38,27 +40,35 @@ export default function Student() {
   }, []);
 
   // Fetch promotions for all displayed shops
+  const promotionsFetchRef = React.useRef(null);
   const fetchAllPromotions = async () => {
     if (shops.length === 0) return;
-    try {
-      const promoPromises = shops.map(shop => getPromotionsForShop(shop._id));
-      const results = await Promise.all(promoPromises);
-      const newMap = {};
-      results.forEach((resp, idx) => {
-        const shopId = shops[idx]._id;
-        const promos = (resp.success && resp.data) ? resp.data : [];
-        // Filter out dismissed and expired promotions
-        const filtered = promos.filter(p => {
-          const isDismissed = dismissedIds.includes(p._id);
-          const isExpired = Date.now() >= new Date(p.endDate).getTime();
-          return !isDismissed && !isExpired;
+    // Deduplicate in‑flight promotion requests
+    if (promotionsFetchRef.current) return promotionsFetchRef.current;
+    const promise = (async () => {
+      try {
+        const promoPromises = shops.map((shop) => getPromotionsForShop(shop._id));
+        const results = await Promise.all(promoPromises);
+        const newMap = {};
+        results.forEach((resp, idx) => {
+          const shopId = shops[idx]._id;
+          const promos = resp && resp.success && resp.data ? resp.data : [];
+          const filtered = promos.filter((p) => {
+            const isDismissed = dismissedIds.includes(p._id);
+            const isExpired = Date.now() >= new Date(p.endDate).getTime();
+            return !isDismissed && !isExpired;
+          });
+          newMap[shopId] = filtered;
         });
-        newMap[shopId] = filtered;
-      });
-      setPromotionsMap(newMap);
-    } catch (e) {
-      console.error('Error fetching promotions for shops', e);
-    }
+        setPromotionsMap(newMap);
+      } catch (e) {
+        console.error('Error fetching promotions for shops', e);
+      } finally {
+        promotionsFetchRef.current = null; // reset after completion
+      }
+    })();
+    promotionsFetchRef.current = promise;
+    return promise;
   };
 
   // Initial load and when shops or dismissedIds change
