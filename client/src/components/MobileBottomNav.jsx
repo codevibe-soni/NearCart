@@ -20,32 +20,27 @@ import {
   UserPlus,
   ClipboardList,
 } from 'lucide-react';
-import api from '../services/api';
+import {
+  fetchSharedCartCount,
+  resetSharedCartCount,
+  subscribeCartCount,
+} from '../services/cartCountStore';
 
 export default function MobileBottomNav() {
   const { user, isAuthenticated, loading } = useAuth();
   const [cartCount, setCartCount] = useState(0);
   const location = useLocation();
 
-  // Fetch live cart item count for students
+  // Subscribe to shared live cart item count for students (avoids duplicate /cart calls on navigation)
   useEffect(() => {
+    const unsubscribe = subscribeCartCount(setCartCount);
     if (isAuthenticated && user?.role === 'STUDENT') {
-      api
-        .get('/cart')
-        .then((res) => {
-          if (res && res.success && res.data && res.data.items) {
-            const count = res.data.items.reduce(
-              (acc, item) => acc + (item.quantity || 1),
-              0
-            );
-            setCartCount(count);
-          }
-        })
-        .catch(() => setCartCount(0));
+      fetchSharedCartCount().then(setCartCount);
     } else {
-      setCartCount(0);
+      resetSharedCartCount();
     }
-  }, [isAuthenticated, user?.role, location.pathname]);
+    return unsubscribe;
+  }, [isAuthenticated, user?.role]);
 
   // Read current query param ?tab=
   const searchParams = useMemo(

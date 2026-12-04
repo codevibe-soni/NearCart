@@ -1,88 +1,26 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getCategories, getShops } from '../services/studentService';
-import { getPromotionsForShop } from '../services/promotionService';
-import { getDismissedPromotions } from '../services/promotionService';
 import {
   SearchBar,
   CategoryCard,
   ShopCard,
-  LoadingSpinner,
   isShopOpen,
   ClosedShopModal,
 } from '../components/StudentUIComponents';
-import { Store, Compass, ArrowRight } from 'lucide-react';
+import { Store } from 'lucide-react';
 import heroPoster from '../assets/hero-poster.jpg';
 import './Student.css';
 
 export default function Student() {
   const [shops, setShops] = useState([]);
-  // State for dismissed promotion IDs
-  const [dismissedIds, setDismissedIds] = useState([]);
-  // Map of shopId -> promotions array
-  const [promotionsMap, setPromotionsMap] = useState({});
-
-  // Load dismissed promotions once after auth
-  useEffect(() => {
-    let cancelled = false;
-    const loadDismissed = async () => {
-      try {
-        const res = await getDismissedPromotions();
-        if (!cancelled && res.success) {
-          setDismissedIds(res.data || []);
-        }
-      } catch (err) {
-        console.error('Failed to load dismissed promotions', err);
-      }
-    };
-    loadDismissed();
-    return () => { cancelled = true; };
-  }, []);
-
-  // Fetch promotions for all displayed shops
-  const promotionsFetchRef = React.useRef(null);
-  const fetchAllPromotions = async () => {
-    if (shops.length === 0) return;
-    // Deduplicate in‑flight promotion requests
-    if (promotionsFetchRef.current) return promotionsFetchRef.current;
-    const promise = (async () => {
-      try {
-        const promoPromises = shops.map((shop) => getPromotionsForShop(shop._id));
-        const results = await Promise.all(promoPromises);
-        const newMap = {};
-        results.forEach((resp, idx) => {
-          const shopId = shops[idx]._id;
-          const promos = resp && resp.success && resp.data ? resp.data : [];
-          const filtered = promos.filter((p) => {
-            const isDismissed = dismissedIds.includes(p._id);
-            const isExpired = Date.now() >= new Date(p.endDate).getTime();
-            return !isDismissed && !isExpired;
-          });
-          newMap[shopId] = filtered;
-        });
-        setPromotionsMap(newMap);
-      } catch (e) {
-        console.error('Error fetching promotions for shops', e);
-      } finally {
-        promotionsFetchRef.current = null; // reset after completion
-      }
-    })();
-    promotionsFetchRef.current = promise;
-    return promise;
-  };
-
-  // Initial load and when shops or dismissedIds change
-  useEffect(() => {
-    fetchAllPromotions();
-    const interval = setInterval(fetchAllPromotions, 30000); // 30â€‘second polling
-    return () => clearInterval(interval);
-  }, [shops, dismissedIds]);
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialSearch = searchParams.get('search') || '';
+  const initialCategoryParam = searchParams.get('category') || '';
 
   const [categories, setCategories] = useState([]);
   const [searchInput, setSearchInput] = useState(initialSearch);
@@ -93,6 +31,7 @@ export default function Student() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [closedModalShop, setClosedModalShop] = useState(null);
+  const initialShopsFetchedRef = useRef(false);
 
   // Helper: resolve a category URL param (name or ID) to an ObjectId using the loaded categories list
   const resolveCategoryId = (catParam, catList) => {
@@ -103,7 +42,7 @@ export default function Student() {
     // Otherwise try matching by name (case-insensitive)
     const byName = catList.find((c) => c.name.toLowerCase() === catParam.trim().toLowerCase());
     if (byName) return byName._id;
-    return ''; // Unknown category â€” treat as "All"
+    return ''; // Unknown category — treat as "All"
   };
 
   // Helper: get category name from ID for URL display
@@ -124,7 +63,7 @@ export default function Student() {
 
   // Sync state from URL parameters when URL changes (e.g. back/forward nav)
   useEffect(() => {
-    if (!categoriesLoaded) return; // Wait until categories are loaded to resolve namesâ†’IDs
+    if (!categoriesLoaded) return; // Wait until categories are loaded to resolve names->IDs
     const catParam = searchParams.get('category') || '';
     const q = searchParams.get('search') || '';
     const resolvedId = resolveCategoryId(catParam, categories);
@@ -135,32 +74,67 @@ export default function Student() {
     }
   }, [searchParams, categoriesLoaded, categories]);
 
-  // Load categories first, then resolve URL param and fetch shops
+  // Load categories and initial shops in parallel to eliminate sequential waterfall
   useEffect(() => {
     let cancelled = false;
-    const loadCategories = async () => {
-      try {
-        const catRes = await getCategories();
-        if (!cancelled && catRes.success) {
+    setLoading(true);
+    setError('');
+
+    const initialShopParams = {};
+    if (initialSearch) initialShopParams.search = initialSearch;
+    if (initialCategoryParam) initialShopParams.category = initialCategoryParam;
+    const initialQuery = new URLSearchParams(initialShopParams).toString();
+
+    Promise.all([
+      getCategories(),
+      getShops(initialQuery ? `?${initialQuery}` : ''),
+    ])
+      .then(([catRes, shopsRes]) => {
+        if (cancelled) return;
+        if (catRes?.success) {
           const catList = catRes.categories || [];
           setCategories(catList);
-          // Resolve initial URL category param â†’ ObjectId
-          const urlCatParam = searchParams.get('category') || '';
-          const resolvedId = resolveCategoryId(urlCatParam, catList);
+          const resolvedId = resolveCategoryId(initialCategoryParam, catList);
           setSelectedCategory(resolvedId);
           setCategoriesLoaded(true);
         }
-      } catch (err) {
-        if (!cancelled) setError(err.message || 'Failed to load categories');
-      }
+        if (shopsRes?.success) {
+          setShops(shopsRes.shops || []);
+        }
+        initialShopsFetchedRef.current = true;
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || 'Failed to load NearCart shops');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
     };
-    loadCategories();
-    return () => { cancelled = true; };
   }, []);
 
-  // Fetch shops whenever category or search changes (but only after categories are loaded)
+  // Re-fetch shops whenever user changes category or search after initial parallel load
+  const lastFetchedFilterRef = useRef({ category: null, search: initialSearch });
   useEffect(() => {
-    if (!categoriesLoaded) return;
+    if (!categoriesLoaded || !initialShopsFetchedRef.current) return;
+    if (
+      lastFetchedFilterRef.current.category === null &&
+      selectedCategory === resolveCategoryId(initialCategoryParam, categories) &&
+      submittedSearch === initialSearch
+    ) {
+      lastFetchedFilterRef.current = { category: selectedCategory, search: submittedSearch };
+      return;
+    }
+    if (
+      lastFetchedFilterRef.current.category === selectedCategory &&
+      lastFetchedFilterRef.current.search === submittedSearch
+    ) {
+      return;
+    }
+    lastFetchedFilterRef.current = { category: selectedCategory, search: submittedSearch };
+
     let cancelled = false;
     const fetchShops = async () => {
       setLoading(true);
@@ -168,7 +142,6 @@ export default function Student() {
       try {
         const shopParams = {};
         if (submittedSearch) shopParams.search = submittedSearch;
-        // Always send the ObjectId to the backend
         if (selectedCategory) shopParams.category = selectedCategory;
 
         const queryString = new URLSearchParams(shopParams).toString();
@@ -332,7 +305,24 @@ export default function Student() {
         </div>
 
         {loading ? (
-          <LoadingSpinner />
+          <div className="shops-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.25rem' }}>
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="glass-card"
+                style={{ padding: '1.25rem', minHeight: '190px', opacity: 0.65, background: '#f8fafc' }}
+              >
+                <div style={{ height: '1.2rem', width: '60%', background: '#e2e8f0', borderRadius: '0.35rem', marginBottom: '0.75rem' }} />
+                <div style={{ height: '0.85rem', width: '40%', background: '#e2e8f0', borderRadius: '0.35rem', marginBottom: '1.25rem' }} />
+                <div style={{ height: '0.85rem', width: '90%', background: '#e2e8f0', borderRadius: '0.35rem', marginBottom: '0.5rem' }} />
+                <div style={{ height: '0.85rem', width: '75%', background: '#e2e8f0', borderRadius: '0.35rem' }} />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--danger)', fontSize: '0.95rem' }}>
+            {error}
+          </div>
         ) : shops.length === 0 ? (
           <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.95rem' }}>
             No shops available {selectedCategory ? `under category "${categoryTitle}"` : submittedSearch ? `matching "${submittedSearch}"` : 'at the moment'}.

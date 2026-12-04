@@ -129,7 +129,9 @@ export const getShopkeeperStats = async (req, res, next) => {
     const todaysOrdersList = await Order.find({
       shop: shop._id,
       createdAt: { $gte: startOfToday },
-    });
+    })
+      .select('orderStatus totalAmount')
+      .lean();
 
     const todaysOrders = todaysOrdersList.length;
     const todaysSales = todaysOrdersList

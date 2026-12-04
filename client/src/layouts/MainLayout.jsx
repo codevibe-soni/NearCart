@@ -2,7 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
-import api from '../services/api';
+import {
+  fetchSharedCartCount,
+  resetSharedCartCount,
+  subscribeCartCount,
+} from '../services/cartCountStore';
 import { 
   House, 
   Store, 
@@ -44,19 +48,14 @@ export default function MainLayout() {
   const recentNotifications = notifications.slice(0, 5);
 
   useEffect(() => {
-    // Fetch live cart item count if authenticated student
+    const unsubscribe = subscribeCartCount(setCartCount);
+    // Fetch live cart item count if authenticated student (shared across navbar & mobile bottom nav)
     if (isAuthenticated && user?.role === 'STUDENT') {
-      api.get('/cart')
-        .then((res) => {
-          if (res && res.success && res.data && res.data.items) {
-            const count = res.data.items.reduce((acc, item) => acc + (item.quantity || 1), 0);
-            setCartCount(count);
-          }
-        })
-        .catch(() => setCartCount(0));
+      fetchSharedCartCount().then(setCartCount);
     } else {
-      setCartCount(0);
+      resetSharedCartCount();
     }
+    return unsubscribe;
   }, [isAuthenticated, user?.role]);
 
   useEffect(() => {

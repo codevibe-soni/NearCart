@@ -1,5 +1,5 @@
-import React, { lazy, Suspense, useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import React, { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import MainLayout from './layouts/MainLayout';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -32,43 +32,12 @@ const PageFallback = () => (
   <NearCartLoader fullScreen={true} message="Loading NearCart..." />
 );
 
-/**
- * GlobalRouteLoader: Listens to location changes across ALL routes inside BrowserRouter
- * and triggers a brief, perceptible NearCartLoader transition overlay.
- */
-function GlobalRouteLoader({ children }) {
-  const location = useLocation();
-  const [isRouteChanging, setIsRouteChanging] = useState(false);
-
-  useEffect(() => {
-    // Whenever location (pathname or search query) changes, show loader transition overlay
-    setIsRouteChanging(true);
-
-    // Give browser paint cycle + brief animation window so loader is visually perceptible
-    const timer = setTimeout(() => {
-      setIsRouteChanging(false);
-    }, 120);
-
-    return () => clearTimeout(timer);
-  }, [location.pathname, location.search]);
-
-  return (
-    <>
-      {isRouteChanging && (
-        <NearCartLoader fullScreen={true} message="Loading NearCart..." />
-      )}
-      {children}
-    </>
-  );
-}
-
 function App() {
   return (
     <>
       <SplashScreen />
       <BrowserRouter>
-        <GlobalRouteLoader>
-          <Suspense fallback={<PageFallback />}>
+        <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/" element={<MainLayout />}>
             <Route index element={<Home />} />
@@ -205,8 +174,7 @@ function App() {
           </Route>
         </Routes>
       </Suspense>
-    </GlobalRouteLoader>
-  </BrowserRouter>
+    </BrowserRouter>
    </> );
 }
 

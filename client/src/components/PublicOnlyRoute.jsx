@@ -4,10 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import NearCartLoader from './NearCartLoader';
 
 export default function PublicOnlyRoute({ children }) {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated, hasSessionHint } = useAuth();
 
-  if (loading) {
-    return <NearCartLoader fullScreen={true} message="Verifying authentication..." />;
+  if (loading && hasSessionHint) {
+    return <NearCartLoader fullScreen={true} message="Restoring your session..." />;
   }
 
 

@@ -8,16 +8,59 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
   withCredentials: true,
- timeout: 86400000, // 24 hours,
+  timeout: 25000, // 25s default; FormData uploads & custom callers can use longer timeouts
 });
+
+// Extend timeout automatically for FormData uploads unless caller specified one
+api.interceptors.request.use((config) => {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData && config.timeout === 25000) {
+    config.timeout = 120000;
+  }
+  return config;
+});
+
+const AUTH_CREDENTIAL_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/google'];
 
 // Response interceptor for error handling without crashing application
 api.interceptors.response.use(
-  (response) => response.data,
+  (response) => {
+    const method = (response.config?.method || 'get').toLowerCase();
+    const requestUrl = response.config?.url || '';
+    if (
+      typeof window !== 'undefined' &&
+      response.data?.success &&
+      (requestUrl.startsWith('/cart') || (method === 'post' && requestUrl === '/orders'))
+    ) {
+      const items = response.data?.data?.items;
+      if (Array.isArray(items) || method !== 'get') {
+        window.dispatchEvent(new CustomEvent('nearcart:cart-mutated', { detail: { items } }));
+      }
+    }
+    return response.data;
+  },
   (error) => {
+    const status = error.response?.status || 500;
+    const isNetworkError = !error.response;
+    const isTimeout = error.code === 'ECONNABORTED' || error.message?.toLowerCase().includes('timeout');
+    const requestUrl = error.config?.url || '';
+
+    const isCredentialAttempt = AUTH_CREDENTIAL_ENDPOINTS.some((ep) => requestUrl.includes(ep));
+    const isMeEndpoint = requestUrl.includes('/auth/me');
+
+    if (
+      error.response?.status === 401 &&
+      !isCredentialAttempt &&
+      !isMeEndpoint &&
+      typeof window !== 'undefined'
+    ) {
+      window.dispatchEvent(new CustomEvent('nearcart:unauthorized', { detail: { url: requestUrl } }));
+    }
+
     const formattedError = {
       message: error.response?.data?.message || error.message || 'An unexpected error occurred',
-      status: error.response?.status || 500,
+      status,
+      isNetworkError,
+      isTimeout,
       success: false,
     };
     return Promise.reject(formattedError);
