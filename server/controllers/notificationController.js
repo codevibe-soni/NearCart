@@ -22,7 +22,8 @@ export const getUserNotifications = async (req, res, next) => {
         ],
       })
       .sort({ createdAt: -1 })
-      .limit(50);
+      .limit(50)
+      .lean();
 
     return res.status(200).json({
       success: true,

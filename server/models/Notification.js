@@ -42,6 +42,8 @@ const notificationSchema = new mongoose.Schema(
 
 // Indexes
 notificationSchema.index({ user: 1 });
+notificationSchema.index({ user: 1, createdAt: -1 }, { name: 'idx_notif_user_created' });
+notificationSchema.index({ user: 1, isRead: 1 }, { name: 'idx_notif_user_isread' });
 notificationSchema.index({ isRead: 1 });
 notificationSchema.index({ createdAt: -1 });
 

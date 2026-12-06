@@ -26,6 +26,14 @@ import {
   togglePublishAnnouncement,
   uploadPosterImage,
 } from '../controllers/announcementController.js';
+import {
+  getAllHomeMedia,
+  createHomeMedia,
+  updateHomeMedia,
+  toggleHomeMedia,
+  reorderHomeMedia,
+  deleteHomeMedia,
+} from '../controllers/homeMediaController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import upload, { posterMediaUpload } from '../middleware/uploadMiddleware.js';
 
@@ -75,5 +83,13 @@ router.post('/coupons', createAdminCoupon);
 router.put('/coupons/:id', updateAdminCoupon);
 router.patch('/coupons/:id/toggle', toggleAdminCoupon);
 router.delete('/coupons/:id', deleteAdminCoupon);
+
+// Home Page Poster & Video Management routes
+router.get('/home-media', getAllHomeMedia);
+router.post('/home-media', posterMediaUpload.single('media'), createHomeMedia);
+router.patch('/home-media/reorder', reorderHomeMedia);
+router.put('/home-media/:id', posterMediaUpload.single('media'), updateHomeMedia);
+router.patch('/home-media/:id/toggle', toggleHomeMedia);
+router.delete('/home-media/:id', deleteHomeMedia);
 
 export default router;

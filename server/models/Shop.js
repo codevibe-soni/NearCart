@@ -172,6 +172,10 @@ const shopSchema = new mongoose.Schema(
 shopSchema.index({ owner: 1 });
 shopSchema.index({ category: 1 });
 shopSchema.index({ location: '2dsphere' });
+shopSchema.index(
+  { isApproved: 1, isActive: 1, rating: -1, name: 1 },
+  { name: 'idx_shop_approved_active_rating_name' }
+);
 
 const Shop = mongoose.models.Shop || mongoose.model('Shop', shopSchema);
 

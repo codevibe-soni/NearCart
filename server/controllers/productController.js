@@ -23,16 +23,6 @@ export const getProducts = async (req, res, next) => {
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 12));
     const skip = (pageNum - 1) * limitNum;
 
-    // First find all approved & active shop IDs
-    const activeShops = await Shop.find({ isApproved: true, isActive: true }).select('_id');
-    const activeShopIds = activeShops.map((s) => s._id);
-
-    const query = {
-      isActive: true,
-      isAvailable: true,
-      shop: { $in: activeShopIds },
-    };
-
     // Enforce Shop-First policy: Products are only retrieved for a specific shop
     if (!shop) {
       return res.status(200).json({
@@ -50,7 +40,8 @@ export const getProducts = async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(shop)) {
       return res.status(400).json({ success: false, message: 'Invalid shop ID format' });
     }
-    const isShopActive = activeShopIds.some((id) => id.toString() === shop.toString());
+
+    const isShopActive = await Shop.exists({ _id: shop, isApproved: true, isActive: true });
     if (!isShopActive) {
       return res.status(200).json({
         success: true,
@@ -63,7 +54,12 @@ export const getProducts = async (req, res, next) => {
         },
       });
     }
-    query.shop = shop;
+
+    const query = {
+      isActive: true,
+      isAvailable: true,
+      shop,
+    };
 
     if (category) {
       if (mongoose.Types.ObjectId.isValid(category)) {
@@ -96,15 +92,17 @@ export const getProducts = async (req, res, next) => {
     else if (sort === 'price_desc') sortOptions = { price: -1 };
     else if (sort === 'rating') sortOptions = { rating: -1 };
 
-    const total = await Product.countDocuments(query);
-    const products = await Product.find(query)
-      .select('name price discountPrice unit stock images shop category rating totalRatings gstPercentage packingCharges createdAt')
-      .populate('shop', 'name logo rating address isOpen deliveryFee deliveryChargeSlabs openingTime closingTime weeklyClosingDays weeklyClosingEnabled specialClosingDates')
-      .populate('category', 'name')
-      .sort(sortOptions)
-      .skip(skip)
-      .limit(limitNum)
-      .lean();
+    const [total, products] = await Promise.all([
+      Product.countDocuments(query),
+      Product.find(query)
+        .select('name price discountPrice unit stock images shop category rating totalRatings gstPercentage packingCharges createdAt')
+        .populate('shop', 'name logo rating address isOpen deliveryFee deliveryChargeSlabs openingTime closingTime weeklyClosingDays weeklyClosingEnabled specialClosingDates')
+        .populate('category', 'name')
+        .sort(sortOptions)
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
+    ]);
 
     res.status(200).json({
       success: true,
@@ -145,7 +143,8 @@ export const getProductById = async (req, res, next) => {
         select: 'name description logo rating totalRatings address phone isOpen openingTime closingTime isApproved isActive deliveryFee deliveryChargeSlabs upiEnabled upiId upiQrImage weeklyClosingDays weeklyClosingEnabled specialClosingDates',
         match: { isApproved: true, isActive: true },
       })
-      .populate('category', 'name image');
+      .populate('category', 'name image')
+      .lean();
 
     if (!product || !product.shop) {
       return res.status(404).json({

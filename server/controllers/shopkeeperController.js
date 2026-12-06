@@ -1026,7 +1026,8 @@ export const getInventory = async (req, res, next) => {
     const products = await Product.find({ shop: shop._id })
       .populate('category', 'name')
       .select('name sku price stock isAvailable updatedAt category')
-      .sort({ stock: 1 });
+      .sort({ stock: 1 })
+      .lean();
 
     const inventory = products.map((p) => {
       let stockStatus = 'IN_STOCK';
@@ -1072,7 +1073,8 @@ export const getShopkeeperOrders = async (req, res, next) => {
     const orders = await Order.find({ shop: shop._id })
       .populate('user', 'name email phone')
       .populate('address')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     res.status(200).json({
       success: true,

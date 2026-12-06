@@ -41,8 +41,9 @@ export const getShops = async (req, res, next) => {
 
     const shops = await Shop.find(query)
       .populate('category', 'name image')
-      .select('-owner')
-      .sort({ rating: -1, name: 1 });
+      .select('-owner -upiQrImage -upiQrPublicId -upiId')
+      .sort({ rating: -1, name: 1 })
+      .lean();
 
     const shopsWithStatus = shops.map((s) => {
       const closure = getShopClosureStatus(s);
@@ -83,7 +84,8 @@ export const getShopById = async (req, res, next) => {
       isActive: true,
     })
       .populate('category', 'name image')
-      .select('-owner');
+      .select('-owner')
+      .lean();
 
     if (!shop) {
       return res.status(404).json({

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nearcart-v5';
+const CACHE_NAME = 'nearcart-v6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -109,12 +109,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. SPA Navigation requests -> Network first, fallback to cached index.html
+  // 3. SPA Navigation requests -> Always fetch latest HTML (no-store), fallback to cached shell offline
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match('/index.html') || caches.match('/');
-      })
+      fetch(event.request, { cache: 'no-store' })
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', responseToCache));
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cached = (await caches.match('/index.html')) || (await caches.match('/'));
+          return (
+            cached ||
+            new Response('Offline - NearCart is temporarily unavailable. Please reconnect and retry.', {
+              status: 503,
+              statusText: 'Service Unavailable',
+              headers: { 'Content-Type': 'text/html; charset=utf-8' },
+            })
+          );
+        })
     );
     return;
   }
@@ -132,7 +148,7 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => cachedResponse);
+        .catch(() => cachedResponse || new Response('', { status: 503, statusText: 'Service Unavailable' }));
 
       return cachedResponse || fetchPromise;
     })

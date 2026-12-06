@@ -1,4 +1,4 @@
-const PRODUCTION_ORIGINS = ['https://nearcart.pages.dev'];
+const PRODUCTION_ORIGINS = ['https://nearcart.pages.dev', 'http://localhost:4173'];
 
 const DEFAULT_DEV_ORIGINS = [
   'http://localhost:5173',
