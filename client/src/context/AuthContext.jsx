@@ -1,16 +1,30 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import api from '../services/api';
+import api, { setApiSessionGuard } from '../services/api';
+import { clearPrivateCaches } from '../services/offlineCache';
 
 const AuthContext = createContext();
 
-// Non-sensitive UI hint only: never stores tokens, passwords, userId, or role.
+// Non-sensitive UI hints only: never stores tokens, passwords, or authoritative permissions.
 const SESSION_HINT_KEY = 'nearcart_ui_session_hint';
+const UI_SHELL_KEY = 'nearcart_ui_shell';
 
 const readSessionHint = () => {
   try {
     return typeof window !== 'undefined' && window.localStorage.getItem(SESSION_HINT_KEY) === '1';
   } catch {
     return false;
+  }
+};
+
+const readUiShell = () => {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(UI_SHELL_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
   }
 };
 
@@ -24,6 +38,19 @@ const writeSessionHint = (present) => {
     }
   } catch {
     // Ignore storage errors (e.g. private browsing restrictions)
+  }
+};
+
+const writeUiShell = (shell) => {
+  try {
+    if (typeof window === 'undefined') return;
+    if (shell) {
+      window.localStorage.setItem(UI_SHELL_KEY, JSON.stringify(shell));
+    } else {
+      window.localStorage.removeItem(UI_SHELL_KEY);
+    }
+  } catch {
+    // Ignore storage errors
   }
 };
 
@@ -41,6 +68,9 @@ const fetchMeWithRetry = async () => {
       return await api.get('/auth/me');
     } catch (error) {
       lastError = error;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw error;
+      }
       const isTransient = error?.isNetworkError || error?.isTimeout || (error?.status >= 500 && error?.status < 600);
       if (!isTransient || attempt === retryDelays.length) {
         throw error;
@@ -56,20 +86,58 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [hasSessionHint, setHasSessionHint] = useState(readSessionHint);
+  const [uiShell, setUiShell] = useState(readUiShell);
+  const [sessionVerified, setSessionVerified] = useState(false);
   const [sessionError, setSessionError] = useState(null);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const userRef = useRef(null);
+  const uiShellRef = useRef(uiShell);
 
   useEffect(() => {
     userRef.current = user;
   }, [user]);
 
+  useEffect(() => {
+    uiShellRef.current = uiShell;
+  }, [uiShell]);
+
+  setApiSessionGuard({ hasSessionHint, sessionVerified });
+
   const setAuthenticatedUser = useCallback((nextUser) => {
+    const prevAccountKey = uiShellRef.current?.accountKey || userRef.current?._id || null;
     userRef.current = nextUser;
     setUser(nextUser);
     setSessionError(null);
-    const hasUser = Boolean(nextUser);
-    writeSessionHint(hasUser);
-    setHasSessionHint(hasUser);
+
+    if (nextUser) {
+      // Account switch isolation: clear any previous account's private caches
+      if (prevAccountKey && prevAccountKey !== nextUser._id) {
+        clearPrivateCaches(nextUser._id);
+      }
+      const nextShell = {
+        accountKey: nextUser._id,
+        firstName: nextUser.name ? nextUser.name.split(' ')[0] : '',
+        roleHint: nextUser.role,
+      };
+      uiShellRef.current = nextShell;
+      setUiShell(nextShell);
+      writeUiShell(nextShell);
+      writeSessionHint(true);
+      setHasSessionHint(true);
+      setSessionVerified(true);
+      setApiSessionGuard({ hasSessionHint: true, sessionVerified: true });
+    } else {
+      clearPrivateCaches();
+      uiShellRef.current = null;
+      setUiShell(null);
+      writeUiShell(null);
+      writeSessionHint(false);
+      setHasSessionHint(false);
+      setSessionVerified(false);
+      setApiSessionGuard({ hasSessionHint: false, sessionVerified: false });
+    }
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -90,7 +158,7 @@ export const AuthProvider = ({ children }) => {
       } catch (error) {
         const isTransient = error?.isNetworkError || error?.isTimeout || (error?.status >= 500 && error?.status < 600);
         if (isTransient) {
-          // Preserve existing authenticated user & UI hint on temporary network/cold-start errors
+          // Preserve existing UI shell & hint on offline/cold-start errors
           setSessionError(error?.message || 'Unable to reach server. Please check your connection.');
           return userRef.current;
         }
@@ -111,8 +179,26 @@ export const AuthProvider = ({ children }) => {
   }, [refreshUser]);
 
   useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (readSessionHint()) {
+        refreshUser();
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [refreshUser]);
+
+  useEffect(() => {
     const handleUnauthorized = () => {
-      if (userRef.current !== null || readSessionHint()) {
+      if (userRef.current !== null || readSessionHint() || uiShellRef.current !== null) {
         setAuthenticatedUser(null);
       }
     };
@@ -177,6 +263,9 @@ export const AuthProvider = ({ children }) => {
         loading,
         isAuthenticated: !!user,
         hasSessionHint,
+        uiShell,
+        sessionVerified,
+        isOnline,
         sessionError,
         retryAuth,
         login,

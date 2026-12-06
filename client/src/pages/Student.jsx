@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getCategories, getShops } from '../services/studentService';
+import { readPublicCache, writePublicCache } from '../services/offlineCache';
 import {
   SearchBar,
   CategoryCard,
@@ -14,24 +15,37 @@ import heroPoster from '../assets/hero-poster.jpg';
 import './Student.css';
 
 export default function Student() {
-  const [shops, setShops] = useState([]);
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialSearch = searchParams.get('search') || '';
   const initialCategoryParam = searchParams.get('category') || '';
+  const initialQueryString = (() => {
+    const p = {};
+    if (initialSearch) p.search = initialSearch;
+    if (initialCategoryParam) p.category = initialCategoryParam;
+    return new URLSearchParams(p).toString();
+  })();
 
-  const [categories, setCategories] = useState([]);
+  const initialCachedCategories = readPublicCache('categories');
+  const initialCachedShops = readPublicCache(`shops:${initialQueryString}`);
+
+  const [shops, setShops] = useState(() => initialCachedShops || []);
+  const [categories, setCategories] = useState(() => initialCachedCategories || []);
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [submittedSearch, setSubmittedSearch] = useState(initialSearch);
   // selectedCategory always holds a category ObjectId (or '' for All)
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(() => Boolean(initialCachedCategories));
+  const [loading, setLoading] = useState(() => !initialCachedShops);
   const [error, setError] = useState('');
   const [closedModalShop, setClosedModalShop] = useState(null);
   const initialShopsFetchedRef = useRef(false);
+  const shopsRef = useRef(shops);
+  useEffect(() => {
+    shopsRef.current = shops;
+  }, [shops]);
 
   // Helper: resolve a category URL param (name or ID) to an ObjectId using the loaded categories list
   const resolveCategoryId = (catParam, catList) => {
@@ -74,44 +88,55 @@ export default function Student() {
     }
   }, [searchParams, categoriesLoaded, categories]);
 
-  // Load categories and initial shops in parallel to eliminate sequential waterfall
+  // Load categories and initial shops in parallel (cache-first SWR + online auto-sync)
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError('');
 
-    const initialShopParams = {};
-    if (initialSearch) initialShopParams.search = initialSearch;
-    if (initialCategoryParam) initialShopParams.category = initialCategoryParam;
-    const initialQuery = new URLSearchParams(initialShopParams).toString();
+    const loadInitial = (showLoaderIfEmpty) => {
+      if (showLoaderIfEmpty && shopsRef.current.length === 0) {
+        setLoading(true);
+      }
+      setError('');
 
-    Promise.all([
-      getCategories(),
-      getShops(initialQuery ? `?${initialQuery}` : ''),
-    ])
-      .then(([catRes, shopsRes]) => {
-        if (cancelled) return;
-        if (catRes?.success) {
-          const catList = catRes.categories || [];
-          setCategories(catList);
-          const resolvedId = resolveCategoryId(initialCategoryParam, catList);
-          setSelectedCategory(resolvedId);
-          setCategoriesLoaded(true);
-        }
-        if (shopsRes?.success) {
-          setShops(shopsRes.shops || []);
-        }
-        initialShopsFetchedRef.current = true;
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message || 'Failed to load NearCart shops');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      Promise.all([
+        getCategories(),
+        getShops(initialQueryString ? `?${initialQueryString}` : ''),
+      ])
+        .then(([catRes, shopsRes]) => {
+          if (cancelled) return;
+          if (catRes?.success) {
+            const catList = catRes.categories || [];
+            setCategories(catList);
+            writePublicCache('categories', catList);
+            const resolvedId = resolveCategoryId(initialCategoryParam, catList);
+            setSelectedCategory(resolvedId);
+            setCategoriesLoaded(true);
+          }
+          if (shopsRes?.success) {
+            const shopList = shopsRes.shops || [];
+            setShops(shopList);
+            writePublicCache(`shops:${initialQueryString}`, shopList);
+          }
+          initialShopsFetchedRef.current = true;
+        })
+        .catch((err) => {
+          if (!cancelled && shopsRef.current.length === 0) {
+            setError(err.message || 'Failed to load NearCart shops');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    };
+
+    loadInitial(true);
+
+    const handleOnline = () => loadInitial(false);
+    window.addEventListener('online', handleOnline);
 
     return () => {
       cancelled = true;
+      window.removeEventListener('online', handleOnline);
     };
   }, []);
 
@@ -137,19 +162,29 @@ export default function Student() {
 
     let cancelled = false;
     const fetchShops = async () => {
-      setLoading(true);
+      const shopParams = {};
+      if (submittedSearch) shopParams.search = submittedSearch;
+      if (selectedCategory) shopParams.category = selectedCategory;
+
+      const queryString = new URLSearchParams(shopParams).toString();
+      const cached = readPublicCache(`shops:${queryString}`);
+      if (cached) {
+        setShops(cached);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       setError('');
       try {
-        const shopParams = {};
-        if (submittedSearch) shopParams.search = submittedSearch;
-        if (selectedCategory) shopParams.category = selectedCategory;
-
-        const queryString = new URLSearchParams(shopParams).toString();
         const shopsRes = await getShops(queryString ? `?${queryString}` : '');
 
-        if (!cancelled && shopsRes.success) setShops(shopsRes.shops || []);
+        if (!cancelled && shopsRes.success) {
+          const list = shopsRes.shops || [];
+          setShops(list);
+          writePublicCache(`shops:${queryString}`, list);
+        }
       } catch (err) {
-        if (!cancelled) setError(err.message || 'Failed to load NearCart shops');
+        if (!cancelled && !cached) setError(err.message || 'Failed to load NearCart shops');
       } finally {
         if (!cancelled) setLoading(false);
       }

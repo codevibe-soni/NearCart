@@ -5,6 +5,12 @@ import { useNotifications } from '../context/NotificationContext';
 import api from '../services/api';
 import { getCategories } from '../services/studentService';
 import {
+  readPublicCache,
+  writePublicCache,
+  readPrivateCache,
+  writePrivateCache,
+} from '../services/offlineCache';
+import {
   Store,
   Plus,
   Package,
@@ -42,7 +48,11 @@ import {
 } from '../components/StudentUIComponents';
 
 export default function Shopkeeper() {
-  const { user, refreshUser } = useAuth();
+  const { user, sessionVerified, refreshUser } = useAuth();
+  const verifiedAccountKey = sessionVerified && user?._id ? user._id : '';
+  const accountKeyRef = useRef(verifiedAccountKey);
+  const abortControllerRef = useRef(null);
+  accountKeyRef.current = verifiedAccountKey;
   const [searchParams, setSearchParams] = useSearchParams();
   const urlTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(() => (urlTab ? urlTab.toUpperCase() : 'DASHBOARD'));
@@ -65,6 +75,8 @@ export default function Shopkeeper() {
     }
   };
 
+  const initialCachedCategories = readPublicCache('categories');
+
   const [shops, setShops] = useState([]);
   const [selectedShopId, setSelectedShopId] = useState('');
   const activeShopIdRef = useRef('');
@@ -76,7 +88,7 @@ export default function Shopkeeper() {
   const [products, setProducts] = useState([]);
   const [inventory, setInventory] = useState([]);
   const [orders, setOrders] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [categories, setCategories] = useState(() => initialCachedCategories || []);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -211,29 +223,62 @@ export default function Shopkeeper() {
   const [imageInput, setImageInput] = useState('');
 
   const fetchData = async (targetShopId = null) => {
+    const capturedAccountKey = accountKeyRef.current;
     const requestSeq = ++fetchRequestSeqRef.current;
-    if (targetShopId && targetShopId !== activeShopIdRef.current) {
-      activeShopIdRef.current = targetShopId;
-      setProducts([]);
-      setInventory([]);
-      setOrders([]);
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
     }
-    setLoading(true);
+
+    if (!capturedAccountKey) {
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    const isStillValid = () =>
+      Boolean(capturedAccountKey) &&
+      accountKeyRef.current === capturedAccountKey &&
+      requestSeq === fetchRequestSeqRef.current &&
+      !controller.signal.aborted;
+
+    const isShopSwitch = Boolean(targetShopId && targetShopId !== activeShopIdRef.current);
+    if (isShopSwitch) {
+      activeShopIdRef.current = targetShopId;
+      const cachedNextShop = readPrivateCache(capturedAccountKey, `shop:${targetShopId}`);
+      const cachedNextStats = readPrivateCache(capturedAccountKey, `stats:${targetShopId}`);
+      const cachedNextProducts = readPrivateCache(capturedAccountKey, `products:${targetShopId}`);
+      const cachedNextInventory = readPrivateCache(capturedAccountKey, `inventory:${targetShopId}`);
+      setShop(cachedNextShop || null);
+      setStats(cachedNextStats || null);
+      setProducts(cachedNextProducts || []);
+      setInventory(cachedNextInventory || []);
+      setOrders([]);
+      setLoading(!(cachedNextShop && cachedNextStats));
+    } else if (!activeShopIdRef.current || !readPrivateCache(capturedAccountKey, `shop:${activeShopIdRef.current}`)) {
+      setLoading(true);
+    }
     setError('');
     try {
       const [shopsRes, catRes] = await Promise.all([
-        api.get('/shopkeeper/shops'),
+        api.get('/shopkeeper/shops', { signal: controller.signal }),
         getCategories(),
       ]);
 
-      if (requestSeq !== fetchRequestSeqRef.current) return;
+      if (!isStillValid()) return;
 
       if (catRes.success) {
         setCategories(catRes.categories);
+        writePublicCache('categories', catRes.categories);
       }
 
       const ownedShops = shopsRes.success ? (shopsRes.shops || []) : [];
       setShops(ownedShops);
+      if (ownedShops.length > 0 && isStillValid()) {
+        writePrivateCache(capturedAccountKey, 'shops', ownedShops);
+      }
 
       const activeShopId = targetShopId || selectedShopId || (ownedShops.length > 0 ? ownedShops[0]._id : '');
       if (activeShopId) {
@@ -248,16 +293,17 @@ export default function Shopkeeper() {
 
         // Load essential dashboard summary (shop + stats) first so the UI renders immediately
         const [shopRes, statsRes] = await Promise.all([
-          api.get(`/shopkeeper/shop?shopId=${activeShopId}`),
-          api.get(`/shopkeeper/stats?shopId=${activeShopId}`),
+          api.get(`/shopkeeper/shop?shopId=${activeShopId}`, { signal: controller.signal }),
+          api.get(`/shopkeeper/stats?shopId=${activeShopId}`, { signal: controller.signal }),
         ]);
 
-        if (requestSeq !== fetchRequestSeqRef.current || activeShopIdRef.current !== activeShopId) {
+        if (!isStillValid() || activeShopIdRef.current !== activeShopId) {
           return;
         }
 
         if (shopRes.success && shopRes.shop) {
           setShop(shopRes.shop);
+          writePrivateCache(capturedAccountKey, `shop:${activeShopId}`, shopRes.shop);
           setShopForm({
             name: shopRes.shop.name || '',
             description: shopRes.shop.description || '',
@@ -291,22 +337,31 @@ export default function Shopkeeper() {
           setShop(null);
         }
 
-        if (statsRes.success) setStats(statsRes.stats);
+        if (statsRes.success) {
+          setStats(statsRes.stats);
+          writePrivateCache(capturedAccountKey, `stats:${activeShopId}`, statsRes.stats);
+        }
         setLoading(false);
 
         // Defer tab-specific lists (products, inventory, orders) without blocking the initial dashboard
         const [prodRes, invRes, ordRes] = await Promise.all([
-          api.get(`/shopkeeper/products?shopId=${activeShopId}`),
-          api.get(`/shopkeeper/inventory?shopId=${activeShopId}`),
-          api.get(`/shopkeeper/orders?shopId=${activeShopId}`),
+          api.get(`/shopkeeper/products?shopId=${activeShopId}`, { signal: controller.signal }),
+          api.get(`/shopkeeper/inventory?shopId=${activeShopId}`, { signal: controller.signal }),
+          api.get(`/shopkeeper/orders?shopId=${activeShopId}`, { signal: controller.signal }),
         ]);
 
-        if (requestSeq !== fetchRequestSeqRef.current || activeShopIdRef.current !== activeShopId) {
+        if (!isStillValid() || activeShopIdRef.current !== activeShopId) {
           return;
         }
 
-        if (prodRes.success) setProducts(prodRes.products);
-        if (invRes.success) setInventory(invRes.inventory);
+        if (prodRes.success) {
+          setProducts(prodRes.products);
+          writePrivateCache(capturedAccountKey, `products:${activeShopId}`, prodRes.products);
+        }
+        if (invRes.success) {
+          setInventory(invRes.inventory);
+          writePrivateCache(capturedAccountKey, `inventory:${activeShopId}`, invRes.inventory);
+        }
         if (ordRes.success) setOrders(ordRes.orders);
       } else {
         activeShopIdRef.current = '';
@@ -317,19 +372,64 @@ export default function Shopkeeper() {
         setOrders([]);
       }
     } catch (err) {
-      if (requestSeq === fetchRequestSeqRef.current) {
+      if (err?.isCanceled) return;
+      if (isStillValid() && !readPrivateCache(capturedAccountKey, `shop:${activeShopIdRef.current}`)) {
         setError(err.message || 'Failed to load shopkeeper data');
       }
     } finally {
-      if (requestSeq === fetchRequestSeqRef.current) {
+      if (requestSeq === fetchRequestSeqRef.current && accountKeyRef.current === capturedAccountKey) {
         setLoading(false);
       }
     }
   };
 
   useEffect(() => {
+    if (!verifiedAccountKey) {
+      fetchRequestSeqRef.current++;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      activeShopIdRef.current = '';
+      setShops([]);
+      setSelectedShopId('');
+      setShop(null);
+      setStats(null);
+      setProducts([]);
+      setInventory([]);
+      setOrders([]);
+      return;
+    }
+
+    // Hydrate verified account's private cache immediately, then refresh in background
+    const cachedShops = readPrivateCache(verifiedAccountKey, 'shops');
+    if (cachedShops && cachedShops.length > 0) {
+      setShops(cachedShops);
+      const firstId = cachedShops[0]._id;
+      const cachedShop = readPrivateCache(verifiedAccountKey, `shop:${firstId}`);
+      const cachedStats = readPrivateCache(verifiedAccountKey, `stats:${firstId}`);
+      const cachedProds = readPrivateCache(verifiedAccountKey, `products:${firstId}`);
+      const cachedInv = readPrivateCache(verifiedAccountKey, `inventory:${firstId}`);
+      if (firstId) {
+        activeShopIdRef.current = firstId;
+        setSelectedShopId(firstId);
+      }
+      if (cachedShop) setShop(cachedShop);
+      if (cachedStats) setStats(cachedStats);
+      if (cachedProds) setProducts(cachedProds);
+      if (cachedInv) setInventory(cachedInv);
+      if (cachedShop && cachedStats) setLoading(false);
+    }
+
     fetchData();
-  }, []);
+    const handleOnline = () => fetchData(activeShopIdRef.current || null);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, [verifiedAccountKey]);
 
   const { socket } = useNotifications();
 
@@ -339,12 +439,19 @@ export default function Shopkeeper() {
 
     const handleNewOrder = async (data) => {
       const reqShopId = selectedShopId;
+      const capturedAccountKey = accountKeyRef.current;
+      if (!capturedAccountKey) return;
       console.log('⚡ [Shopkeeper Realtime] order:new received:', data);
       try {
         const ordRes = await api.get(`/shopkeeper/orders?shopId=${reqShopId}`);
-        if (activeShopIdRef.current === reqShopId && ordRes.success) setOrders(ordRes.orders);
+        if (accountKeyRef.current === capturedAccountKey && activeShopIdRef.current === reqShopId && ordRes.success) {
+          setOrders(ordRes.orders);
+        }
         const statsRes = await api.get(`/shopkeeper/stats?shopId=${reqShopId}`);
-        if (activeShopIdRef.current === reqShopId && statsRes.success) setStats(statsRes.stats);
+        if (accountKeyRef.current === capturedAccountKey && activeShopIdRef.current === reqShopId && statsRes.success) {
+          setStats(statsRes.stats);
+          writePrivateCache(capturedAccountKey, `stats:${reqShopId}`, statsRes.stats);
+        }
       } catch (err) {
         console.warn('Realtime shopkeeper refresh notice:', err.message);
       }
@@ -352,12 +459,19 @@ export default function Shopkeeper() {
 
     const handleOrderUpdated = async (data) => {
       const reqShopId = selectedShopId;
+      const capturedAccountKey = accountKeyRef.current;
+      if (!capturedAccountKey) return;
       console.log('⚡ [Shopkeeper Realtime] order:updated received:', data);
       try {
         const ordRes = await api.get(`/shopkeeper/orders?shopId=${reqShopId}`);
-        if (activeShopIdRef.current === reqShopId && ordRes.success) setOrders(ordRes.orders);
+        if (accountKeyRef.current === capturedAccountKey && activeShopIdRef.current === reqShopId && ordRes.success) {
+          setOrders(ordRes.orders);
+        }
         const statsRes = await api.get(`/shopkeeper/stats?shopId=${reqShopId}`);
-        if (activeShopIdRef.current === reqShopId && statsRes.success) setStats(statsRes.stats);
+        if (accountKeyRef.current === capturedAccountKey && activeShopIdRef.current === reqShopId && statsRes.success) {
+          setStats(statsRes.stats);
+          writePrivateCache(capturedAccountKey, `stats:${reqShopId}`, statsRes.stats);
+        }
       } catch (err) {
         console.warn('Realtime shopkeeper refresh notice:', err.message);
       }

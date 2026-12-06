@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nearcart-v4';
+const CACHE_NAME = 'nearcart-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

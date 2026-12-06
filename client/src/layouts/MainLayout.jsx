@@ -35,7 +35,7 @@ import AutoReviewPopup from '../components/AutoReviewPopup';
 import NotificationCard from '../components/NotificationCard';
 
 export default function MainLayout() {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, hasSessionHint, uiShell, isOnline, sessionError, retryAuth, logout } = useAuth();
   const { notifications, unreadCount, markAsRead, markAllAsRead, fetchNotifications } = useNotifications();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
@@ -43,6 +43,12 @@ export default function MainLayout() {
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Display authenticated user, or non-sensitive UI shell hint while /auth/me verifies in background
+  const effectiveRole = user?.role || (hasSessionHint ? uiShell?.roleHint : null);
+  const effectiveFirstName = user?.name?.split(' ')[0] || (hasSessionHint ? uiShell?.firstName : '') || 'Account';
+  const showAuthenticatedShell = isAuthenticated || Boolean(hasSessionHint && uiShell?.roleHint);
+  const isOfflineView = !isOnline || (!isAuthenticated && Boolean(sessionError) && Boolean(hasSessionHint));
 
   const isHome = location.pathname === '/';
   const recentNotifications = notifications.slice(0, 5);
@@ -107,8 +113,9 @@ export default function MainLayout() {
   };
 
   const getDashboardPath = () => {
-    if (!user) return '/';
-    switch (user.role) {
+    const role = user?.role || effectiveRole;
+    if (!role) return '/';
+    switch (role) {
       case 'STUDENT':
         return '/student';
       case 'SHOPKEEPER':
@@ -172,7 +179,7 @@ export default function MainLayout() {
               <span>Home</span>
             </NavLink>
 
-            {isAuthenticated && user?.role === 'STUDENT' && (
+            {showAuthenticatedShell && effectiveRole === 'STUDENT' && (
               <NavLink
                 to="/student"
                 className={({ isActive }) => `nav-icon-link ${isActive ? 'active' : ''}`}
@@ -196,9 +203,9 @@ export default function MainLayout() {
 
             <PwaInstallButton />
 
-            {isAuthenticated ? (
+            {showAuthenticatedShell ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginLeft: '0.5rem', paddingLeft: '0.5rem', borderLeft: '1px solid #e2e8f0' }}>
-                {user.role === 'STUDENT' && (
+                {effectiveRole === 'STUDENT' && (
                   <>
                     <NavLink
                       to="/orders"
@@ -337,15 +344,15 @@ export default function MainLayout() {
                 <NavLink
                   to={getDashboardPath()}
                   className={({ isActive }) => `nav-icon-link ${isActive ? 'active' : ''}`}
-                  title={`Dashboard (${user.role})`}
-                  aria-label={`Dashboard (${user.role})`}
+                  title={`Dashboard (${effectiveRole || 'USER'})`}
+                  aria-label={`Dashboard (${effectiveRole || 'USER'})`}
                 >
-                  {user.profileImage ? (
+                  {user?.profileImage ? (
                     <img src={user.profileImage} alt={user.name} style={{ width: '1.35rem', height: '1.35rem', borderRadius: '50%', objectFit: 'cover' }} />
                   ) : (
                     <CircleUserRound size={19} />
                   )}
-                  <span>{user.name.split(' ')[0]}</span>
+                  <span>{effectiveFirstName}</span>
                 </NavLink>
 
                 {/* Logout Action Button */}
@@ -375,7 +382,7 @@ export default function MainLayout() {
           {/* Mobile Right Container */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }} className="mobile-header-right">
             {/* Mobile Quick Cart Link if logged in student */}
-            {isAuthenticated && user?.role === 'STUDENT' && (
+            {showAuthenticatedShell && effectiveRole === 'STUDENT' && (
               <NavLink
                 to="/cart"
                 className="nav-icon-btn"
@@ -438,7 +445,7 @@ export default function MainLayout() {
               <span>Home</span>
             </NavLink>
 
-            {isAuthenticated && user?.role === 'STUDENT' && (
+            {showAuthenticatedShell && effectiveRole === 'STUDENT' && (
               <NavLink
                 to="/student"
                 onClick={() => setMobileMenuOpen(false)}
@@ -460,9 +467,9 @@ export default function MainLayout() {
 
             <PwaInstallButton variant="mobile" />
 
-            {isAuthenticated ? (
+            {showAuthenticatedShell ? (
               <>
-                {user.role === 'STUDENT' && (
+                {effectiveRole === 'STUDENT' && (
                   <>
                     <NavLink
                       to="/orders"
@@ -498,7 +505,7 @@ export default function MainLayout() {
                   style={{ background: '#f0f9ff', color: 'var(--primary)', fontWeight: '700' }}
                 >
                   <LayoutDashboard size={20} />
-                  <span>Dashboard ({user.role})</span>
+                  <span>Dashboard ({effectiveRole || 'USER'})</span>
                 </NavLink>
 
                 <button
@@ -657,6 +664,48 @@ export default function MainLayout() {
 
       {/* Main Outlet with bottom clearance for fixed navigation */}
       <main className="main-content-layout" style={{ flex: 1, paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom, 0px))' }}>
+        {isOfflineView && (
+          <div
+            role="status"
+            style={{
+              background: !isOnline ? '#fef3c7' : '#e0f2fe',
+              color: !isOnline ? '#92400e' : '#075985',
+              borderBottom: `1px solid ${!isOnline ? '#fde68a' : '#bae6fd'}`,
+              padding: '0.45rem 1rem',
+              fontSize: '0.8rem',
+              fontWeight: '600',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span>
+              {!isOnline
+                ? 'You are offline. Showing cached view — protected actions are paused until reconnected.'
+                : 'Connection slow. Showing cached view while verifying your session...'}
+            </span>
+            {isOnline && sessionError && (
+              <button
+                type="button"
+                onClick={retryAuth}
+                style={{
+                  background: '#0284c7',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '0.35rem',
+                  padding: '0.2rem 0.6rem',
+                  fontSize: '0.75rem',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                }}
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
         <Outlet />
       </main>
 

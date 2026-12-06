@@ -27,9 +27,10 @@ import {
 } from '../services/cartCountStore';
 
 export default function MobileBottomNav() {
-  const { user, isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, hasSessionHint, uiShell } = useAuth();
   const [cartCount, setCartCount] = useState(0);
   const location = useLocation();
+  const effectiveRole = user?.role || (hasSessionHint ? uiShell?.roleHint : null);
 
   // Subscribe to shared live cart item count for students (avoids duplicate /cart calls on navigation)
   useEffect(() => {
@@ -49,9 +50,9 @@ export default function MobileBottomNav() {
   );
   const currentTab = searchParams.get('tab')?.toUpperCase() || null;
 
-  // Compute navigation items based on current authenticated role
+  // Compute navigation items based on current authenticated role (or non-sensitive UI hint while verifying)
   const navItems = useMemo(() => {
-    if (!isAuthenticated || !user) {
+    if (!effectiveRole) {
       return [
         {
           to: '/',
@@ -80,7 +81,7 @@ export default function MobileBottomNav() {
       ];
     }
 
-    switch (user.role) {
+    switch (effectiveRole) {
       case 'STUDENT':
         return [
           {
@@ -256,7 +257,7 @@ export default function MobileBottomNav() {
           },
         ];
     }
-  }, [isAuthenticated, user]);
+  }, [effectiveRole]);
 
   return (
     <>

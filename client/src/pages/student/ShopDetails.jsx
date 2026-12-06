@@ -17,30 +17,36 @@ import {
 } from '../../components/StudentUIComponents';
 import { ArrowLeft, Phone, MapPin, Star, Clock } from 'lucide-react';
 import api from '../../services/api';
+import { readPublicCache, writePublicCache } from '../../services/offlineCache';
 
 export default function ShopDetails() {
-  const [shop, setShop] = useState(null);
-  const [promotions, setPromotions] = useState([]);
-
-  const dismissedRef = useRef([]);
-  const timersRef = useRef(new Map());
-
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get('search') || '';
 
-  const [products, setProducts] = useState([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    totalPages: 1,
-    total: 0,
-    limit: 24,
-  });
+  const initialCachedShop = readPublicCache(`shop:${id}`);
+  const initialCachedProd = readPublicCache(`products:${id}:${initialSearch}:1`);
+
+  const [shop, setShop] = useState(() => initialCachedShop || null);
+  const [promotions, setPromotions] = useState([]);
+
+  const dismissedRef = useRef([]);
+  const timersRef = useRef(new Map());
+
+  const [products, setProducts] = useState(() => initialCachedProd?.products || []);
+  const [pagination, setPagination] = useState(() =>
+    initialCachedProd?.pagination || {
+      page: 1,
+      totalPages: 1,
+      total: 0,
+      limit: 24,
+    }
+  );
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [submittedSearch, setSubmittedSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCachedShop);
   const [productsLoading, setProductsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -138,9 +144,19 @@ export default function ShopDetails() {
     activeQuery = submittedSearch,
     activePage = page
   ) => {
-    if (!shop) {
+    const cacheKey = `products:${id}:${activeQuery.trim()}:${activePage}`;
+    const cachedShop = readPublicCache(`shop:${id}`);
+    const cachedProd = readPublicCache(cacheKey);
+
+    if (cachedShop && !shop) setShop(cachedShop);
+    if (cachedProd) {
+      setProducts(cachedProd.products || []);
+      if (cachedProd.pagination) setPagination(cachedProd.pagination);
+    }
+
+    if (!shop && !cachedShop) {
       setLoading(true);
-    } else {
+    } else if (!cachedProd) {
       setProductsLoading(true);
     }
 
@@ -164,6 +180,7 @@ export default function ShopDetails() {
 
       if (shopRes && shopRes.success) {
         setShop(shopRes.shop);
+        writePublicCache(`shop:${id}`, shopRes.shop);
       }
 
       if (prodRes && prodRes.success) {
@@ -172,9 +189,16 @@ export default function ShopDetails() {
         if (prodRes.pagination) {
           setPagination(prodRes.pagination);
         }
+
+        writePublicCache(cacheKey, {
+          products: prodRes.products || [],
+          pagination: prodRes.pagination || null,
+        });
       }
     } catch (err) {
-      setError(err.message || 'Shop is currently unavailable.');
+      if (!shop && !cachedShop) {
+        setError(err.message || 'Shop is currently unavailable.');
+      }
     } finally {
       setLoading(false);
       setProductsLoading(false);
@@ -183,6 +207,9 @@ export default function ShopDetails() {
 
   useEffect(() => {
     fetchShopData(submittedSearch, page);
+    const handleOnline = () => fetchShopData(submittedSearch, page);
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, [id, submittedSearch, page]);
 
   const handleSearchSubmit = (query) => {
