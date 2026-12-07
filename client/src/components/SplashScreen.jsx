@@ -3,7 +3,7 @@ import NearCartLogo from './NearCartLogo';
 import './SplashScreen.css';
 
 export default function SplashScreen() {
-  const shouldSkipSplash = (() => {
+  const [shouldSkipSplash] = useState(() => {
     try {
       if (typeof window === 'undefined') return true;
       return (
@@ -13,7 +13,7 @@ export default function SplashScreen() {
     } catch {
       return false;
     }
-  })();
+  });
 
   const [showText, setShowText] = useState(false);
   const [hide, setHide] = useState(shouldSkipSplash);
@@ -21,14 +21,16 @@ export default function SplashScreen() {
 
   useEffect(() => {
     if (shouldSkipSplash) return;
-    try {
-      window.sessionStorage.setItem('nearcart_splash_shown', '1');
-    } catch {
-      // Ignore storage errors
-    }
     const textTimer = setTimeout(() => setShowText(true), 800);
-    const hideTimer = setTimeout(() => setHide(true), 2500);
     const finishTimer = setTimeout(() => setFinished(true), 2000);
+    const hideTimer = setTimeout(() => {
+      try {
+        window.sessionStorage.setItem('nearcart_splash_shown', '1');
+      } catch {
+        // Ignore storage errors
+      }
+      setHide(true);
+    }, 2500);
     return () => {
       clearTimeout(textTimer);
       clearTimeout(hideTimer);
