@@ -247,8 +247,6 @@ export default function Student() {
             src={heroPoster}
             alt="NearCart - Everything You Need Just Around the Corner"
             className="hero-poster-img"
-            decoding="async"
-            fetchPriority="high"
           />
         </div>
 

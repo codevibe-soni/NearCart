@@ -1,61 +1,31 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import MainLayout from './layouts/MainLayout';
+import Home from './pages/Home';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import SplashScreen from './components/SplashScreen';
+import Student from './pages/Student';
+import Unauthorized from './pages/Unauthorized';
+import NotFound from './pages/NotFound';
 import ProtectedRoute from './components/ProtectedRoute';
 import PublicOnlyRoute from './components/PublicOnlyRoute';
-import SplashScreen from './components/SplashScreen';
-
-const CHUNK_RELOAD_KEY = 'nearcart_chunk_reload_at';
-const CHUNK_RELOAD_WINDOW_MS = 15000;
-
-export const lazyWithRetry = (importFn) =>
-  lazy(() =>
-    importFn().catch((error) => {
-      const message = error?.message || '';
-      const isChunkError =
-        error?.name === 'ChunkLoadError' ||
-        message.includes('Failed to fetch dynamically imported module') ||
-        message.includes('Importing a module script failed') ||
-        message.includes('Loading chunk');
-
-      if (isChunkError && typeof window !== 'undefined') {
-        try {
-          const lastReload = Number(window.sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
-          if (!lastReload || Date.now() - lastReload > CHUNK_RELOAD_WINDOW_MS) {
-            window.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
-            window.location.reload();
-            return new Promise(() => {});
-          }
-        } catch {
-          // Ignore sessionStorage errors and let ErrorBoundary render fallback
-        }
-      }
-
-      throw error;
-    })
-  );
 
 // Lazy-loaded routes for performance & bundle splitting
-const Home = lazyWithRetry(() => import('./pages/Home'));
-const Login = lazyWithRetry(() => import('./pages/Login'));
-const Register = lazyWithRetry(() => import('./pages/Register'));
-const Student = lazyWithRetry(() => import('./pages/Student'));
-const Unauthorized = lazyWithRetry(() => import('./pages/Unauthorized'));
-const NotFound = lazyWithRetry(() => import('./pages/NotFound'));
-const ShopDetails = lazyWithRetry(() => import('./pages/student/ShopDetails'));
-const ProductDetails = lazyWithRetry(() => import('./pages/student/ProductDetails'));
-const CartPage = lazyWithRetry(() => import('./pages/student/CartPage'));
-const CheckoutPage = lazyWithRetry(() => import('./pages/student/CheckoutPage'));
-const OrderSuccessPage = lazyWithRetry(() => import('./pages/student/OrderSuccessPage'));
-const OrderHistoryPage = lazyWithRetry(() => import('./pages/student/OrderHistoryPage'));
-const OrderDetailsPage = lazyWithRetry(() => import('./pages/student/OrderDetailsPage'));
-const NotificationsPage = lazyWithRetry(() => import('./pages/NotificationsPage'));
-const Shopkeeper = lazyWithRetry(() => import('./pages/Shopkeeper'));
-const Delivery = lazyWithRetry(() => import('./pages/Delivery'));
-const Admin = lazyWithRetry(() => import('./pages/Admin'));
-const About = lazyWithRetry(() => import('./pages/About'));
-const Profile = lazyWithRetry(() => import('./pages/Profile'));
-const SetPassword = lazyWithRetry(() => import('./pages/SetPassword'));
+const ShopDetails = lazy(() => import('./pages/student/ShopDetails'));
+const ProductDetails = lazy(() => import('./pages/student/ProductDetails'));
+const CartPage = lazy(() => import('./pages/student/CartPage'));
+const CheckoutPage = lazy(() => import('./pages/student/CheckoutPage'));
+const OrderSuccessPage = lazy(() => import('./pages/student/OrderSuccessPage'));
+const OrderHistoryPage = lazy(() => import('./pages/student/OrderHistoryPage'));
+const OrderDetailsPage = lazy(() => import('./pages/student/OrderDetailsPage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const Shopkeeper = lazy(() => import('./pages/Shopkeeper'));
+const Delivery = lazy(() => import('./pages/Delivery'));
+const Admin = lazy(() => import('./pages/Admin'));
+const About = lazy(() => import('./pages/About'));
+const Profile = lazy(() => import('./pages/Profile'));
+const SetPassword = lazy(() => import('./pages/SetPassword'));
 import NearCartLoader from './components/NearCartLoader';
 
 const PageFallback = () => (

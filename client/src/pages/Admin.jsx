@@ -21,12 +21,10 @@ import {
   Store,
   Megaphone,
   Tag,
-  Image as ImageIcon,
 } from 'lucide-react';
 
 import CampaignManagement from '../components/CampaignManagement.jsx';
 import CouponManagement from '../components/CouponManagement.jsx';
-import HomeMediaManagement from '../components/HomeMediaManagement.jsx';
 export default function Admin() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -361,15 +359,7 @@ export default function Admin() {
         >
           <Tag size={18} /> Global Coupons
         </button>
-        <button
-          onClick={() => handleTabChange('HOME_MEDIA')}
-          className={activeTab === 'HOME_MEDIA' ? 'btn-primary' : 'btn-secondary'}
-        >
-          <ImageIcon size={18} /> Home Page Media
-        </button>
       </div>
-
-      {activeTab === 'HOME_MEDIA' && <HomeMediaManagement />}
 
       {activeTab === 'COUPONS_MANAGEMENT' && <CouponManagement isAdmin={true} />}
 

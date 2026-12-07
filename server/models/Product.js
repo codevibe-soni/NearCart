@@ -107,10 +107,6 @@ const productSchema = new mongoose.Schema(
 // Indexes
 productSchema.index({ shop: 1 });
 productSchema.index({ shop: 1, createdAt: -1 });
-productSchema.index(
-  { shop: 1, isActive: 1, isAvailable: 1, createdAt: -1 },
-  { name: 'idx_product_shop_active_avail_created' }
-);
 productSchema.index({ category: 1 });
 productSchema.index({ name: 1 });
 productSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });

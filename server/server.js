@@ -3,7 +3,6 @@ import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import compression from 'compression';
 
 import connectDB from './config/db.js';
 import { createCorsOptions } from './config/cors.js';
@@ -28,7 +27,6 @@ import analyticsRoutes from './routes/analyticsRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import announcementRoutes from './routes/announcementRoutes.js';
 import promotionRoutes from './routes/promotionRoutes.js';
-import homeMediaRoutes from './routes/homeMediaRoutes.js';
 
 import {
   errorHandler,
@@ -78,7 +76,6 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(compression({ threshold: 1024 }));
 
 // ===============================
 // SOCKET.IO
@@ -136,8 +133,6 @@ app.use('/api/announcements', announcementRoutes);
 app.use('/api/campaigns', announcementRoutes);
 
 app.use('/api/promotions', promotionRoutes);
-
-app.use('/api/home-media', homeMediaRoutes);
 
 // ===============================
 // TEMPORARY CLOUDINARY TEST

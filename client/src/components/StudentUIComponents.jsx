@@ -1,12 +1,5 @@
 import React from 'react';
 
-export function optimizeCloudinaryUrl(url, width = 400) {
-  if (!url || typeof url !== 'string') return url;
-  if (!url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url;
-  if (url.includes('/upload/f_auto') || url.includes('/upload/q_auto')) return url;
-  return url.replace('/upload/', `/upload/f_auto,q_auto,w_${width},c_limit/`);
-}
-
 export function SearchBar({ value, onChange, onSubmit, placeholder = 'Search products, shops...' }) {
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -303,11 +296,11 @@ export function isShopOpen(shop) {
   return !getShopClosureDetails(shop).isClosed;
 }
 
-export const ShopCard = React.memo(function ShopCard({ shop, onClick, promotions = [] }) {
+export function ShopCard({ shop, onClick, promotions = [] }) {
   const hasTiming = Boolean(shop.openingTime && shop.closingTime);
   const currentlyOpen = isShopOpen(shop);
   const closedReason = !currentlyOpen ? getShopClosedReason(shop) : null;
-  const shopImage = optimizeCloudinaryUrl(shop.logo || shop.coverImage, 160);
+  const shopImage = shop.logo || shop.coverImage;
   const openTimeFormatted = hasTiming ? formatTimeAMPM(shop.openingTime) : '';
   const closeTimeFormatted = hasTiming ? formatTimeAMPM(shop.closingTime) : '';
 
@@ -330,8 +323,6 @@ export const ShopCard = React.memo(function ShopCard({ shop, onClick, promotions
             <img
               src={shopImage}
               alt={shop.name}
-              loading="lazy"
-              decoding="async"
               style={{
                 width: '3.2rem',
                 height: '3.2rem',
@@ -426,7 +417,7 @@ export const ShopCard = React.memo(function ShopCard({ shop, onClick, promotions
       </div>
     </div>
   );
-});
+}
 
 /**
  * Modal shown to students when clicking a closed shop or hotel card
@@ -615,7 +606,7 @@ export const ProductCard = React.memo(function ProductCard({ product, onClick, o
       >
         {product.images && product.images.length > 0 ? (
           <img
-            src={optimizeCloudinaryUrl(product.images[0], 320)}
+            src={product.images[0]}
             alt={product.name}
             loading="lazy"
             decoding="async"

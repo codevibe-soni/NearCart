@@ -176,8 +176,6 @@ const orderSchema = new mongoose.Schema(
 // Indexes
 orderSchema.index({ user: 1 });
 orderSchema.index({ shop: 1 });
-orderSchema.index({ shop: 1, createdAt: -1 }, { name: 'idx_order_shop_created' });
-orderSchema.index({ user: 1, createdAt: -1 }, { name: 'idx_order_user_created' });
 orderSchema.index({ orderStatus: 1 });
 orderSchema.index({ createdAt: -1 });
 orderSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
