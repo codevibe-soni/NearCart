@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { recordMeaningfulActivity } from '../services/activityTracker.js';
 
 // Protect routes - Verify JWT token from HTTP-only cookie
 export const protect = async (req, res, next) => {
@@ -39,6 +40,7 @@ export const protect = async (req, res, next) => {
     }
 
     req.user = user;
+    void recordMeaningfulActivity(user, req);
     next();
   } catch (error) {
     if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {
@@ -87,6 +89,7 @@ export const optionalProtect = async (req, res, next) => {
       const user = await User.findById(decoded.userId);
       if (user && user.isActive) {
         req.user = user;
+        void recordMeaningfulActivity(user, req);
       }
     }
   } catch (err) {

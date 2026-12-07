@@ -21,10 +21,12 @@ import {
   Store,
   Megaphone,
   Tag,
+  BarChart3,
 } from 'lucide-react';
 
 import CampaignManagement from '../components/CampaignManagement.jsx';
 import CouponManagement from '../components/CouponManagement.jsx';
+import UserAnalyticsDashboard from '../components/UserAnalyticsDashboard.jsx';
 export default function Admin() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -359,7 +361,15 @@ export default function Admin() {
         >
           <Tag size={18} /> Global Coupons
         </button>
+        <button
+          onClick={() => handleTabChange('USER_ANALYTICS')}
+          className={activeTab === 'USER_ANALYTICS' ? 'btn-primary' : 'btn-secondary'}
+        >
+          <BarChart3 size={18} /> User Analytics
+        </button>
       </div>
+
+      {activeTab === 'USER_ANALYTICS' && <UserAnalyticsDashboard />}
 
       {activeTab === 'COUPONS_MANAGEMENT' && <CouponManagement isAdmin={true} />}
 

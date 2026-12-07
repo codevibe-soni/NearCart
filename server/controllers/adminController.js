@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Coupon from '../models/Coupon.js';
+import DeletedAccount from '../models/DeletedAccount.js';
+import UserDailyActivity from '../models/UserDailyActivity.js';
 
 // @route   GET /api/admin/users
 // @desc    Get all users list for admin user management
@@ -270,6 +272,14 @@ export const deleteUserAdmin = async (req, res, next) => {
     }
 
     await User.findByIdAndDelete(id);
+    await Promise.allSettled([
+      DeletedAccount.create({
+        role: user.role,
+        wasEverActive: Boolean(user.lastActiveAt),
+        deletedAt: new Date(),
+      }),
+      UserDailyActivity.deleteMany({ user: id }),
+    ]);
     console.log(`[ADMIN AUDIT] Admin ${req.user._id} deleted user ${user.email} (${id}).`);
     return res.status(200).json({
       success: true,
@@ -490,12 +500,20 @@ export const executeCleanData = async (req, res, next) => {
     // F. TEST / STUDENT USERS
     if (selectedTargets.includes('testUsers')) {
       // Find all STUDENT users (Excludes ADMIN, SHOPKEEPER, DELIVERY_BOY)
-      const students = await User.find({ role: 'STUDENT' }).select('_id');
+      const students = await User.find({ role: 'STUDENT' }).select('_id role lastActiveAt');
       const studentIds = students.map((s) => s._id);
 
       if (studentIds.length > 0) {
         await Address.deleteMany({ user: { $in: studentIds } });
         await Cart.deleteMany({ user: { $in: studentIds } });
+        await UserDailyActivity.deleteMany({ user: { $in: studentIds } });
+        await DeletedAccount.insertMany(
+          students.map((s) => ({
+            role: s.role || 'STUDENT',
+            wasEverActive: Boolean(s.lastActiveAt),
+            deletedAt: new Date(),
+          }))
+        );
         const userRes = await User.deleteMany({ role: 'STUDENT' });
         deletedSummary.testUsers = userRes.deletedCount || 0;
       }

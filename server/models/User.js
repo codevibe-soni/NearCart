@@ -82,6 +82,14 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    lastActiveAt: {
+      type: Date,
+      default: null,
+    },
+    firstActiveAt: {
+      type: Date,
+      default: null,
+    },
     pushTokens: [
       {
         token: { type: String, required: true },
@@ -111,6 +119,9 @@ const userSchema = new mongoose.Schema(
 // Indexes
 userSchema.index({ role: 1 });
 userSchema.index({ rating: -1 });
+userSchema.index({ lastActiveAt: -1 });
+userSchema.index({ createdAt: -1 });
+userSchema.index({ role: 1, lastActiveAt: -1 });
 
 // Pre-save hook to hash password if modified
 userSchema.pre('save', async function (next) {

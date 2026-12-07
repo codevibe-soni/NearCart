@@ -3,6 +3,7 @@ import User from '../models/User.js';
 import Notification from '../models/Notification.js';
 import { isValidEmail, normalizeEmail } from '../utils/emailValidator.js';
 import { sendWelcomeEmailToUser, sendStaffWelcomeEmailToStaff } from '../services/emailService.js';
+import { recordMeaningfulActivity } from '../services/activityTracker.js';
 
 // Helper to generate JWT token and set HTTP-only cookie
 const sendTokenResponse = (user, statusCode, res, message = 'Success') => {
@@ -259,6 +260,7 @@ export const googleAuth = async (req, res, next) => {
         await user.save();
       }
 
+      void recordMeaningfulActivity(user);
       return sendTokenResponse(user, 200, res, 'Google login successful');
     }
 
@@ -357,6 +359,7 @@ export const login = async (req, res, next) => {
       });
     }
 
+    void recordMeaningfulActivity(user);
     sendTokenResponse(user, 200, res, 'Logged in successfully');
   } catch (error) {
     next(error);

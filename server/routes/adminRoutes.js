@@ -17,6 +17,7 @@ import {
   deleteAdminCoupon,
 } from '../controllers/adminController.js';
 import { getInstallationAnalytics } from '../controllers/analyticsController.js';
+import { getUserAnalytics } from '../controllers/userAnalyticsController.js';
 import {
   getAnnouncements,
   getAnnouncementById,
@@ -47,6 +48,9 @@ router.delete('/payments/:id', deletePaymentAdmin);
 
 // PWA App Installation Analytics for Admin Dashboard
 router.get('/analytics/installations', getInstallationAnalytics);
+
+// User Activity & Retention Analytics for Admin Dashboard
+router.get('/analytics/users', getUserAnalytics);
 
 // Data Cleanup routes
 router.post('/clean-data/preview', previewCleanData);
