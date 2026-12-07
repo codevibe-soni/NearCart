@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nearcart-v5';
+const CACHE_NAME = 'nearcart-v6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -112,8 +112,16 @@ self.addEventListener('fetch', (event) => {
   // 3. SPA Navigation requests -> Network first, fallback to cached index.html
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match('/index.html') || caches.match('/');
+      fetch(event.request).catch(async () => {
+        const cachedIndex = await caches.match('/index.html');
+        if (cachedIndex) return cachedIndex;
+        const cachedRoot = await caches.match('/');
+        if (cachedRoot) return cachedRoot;
+        return new Response('Offline — please reconnect and try again.', {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        });
       })
     );
     return;
@@ -132,7 +140,7 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => cachedResponse);
+        .catch(() => cachedResponse || new Response('', { status: 504, statusText: 'Offline' }));
 
       return cachedResponse || fetchPromise;
     })
