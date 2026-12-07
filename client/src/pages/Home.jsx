@@ -83,16 +83,8 @@ export default function Home() {
       desc: 'Sleek new product identity built for modern local shopping & delivery.',
       badge: 'Brand',
     },
-    {
-      title: '4-Card Dense Mobile Grid',
-      desc: 'Optimized 4-product-cards-per-row grid on mobile screens (360px–414px) with zero horizontal overflow.',
-      badge: 'Mobile UI',
-    },
-    {
-      title: 'Shop-Focused Student Browsing',
-      desc: 'Primary student view prioritizes direct product items. Full shop details open only on intentional shop selection.',
-      badge: 'UX Fix',
-    },
+    
+     
     {
       title: 'Lightning-Fast Page Load',
       desc: 'Route-level code splitting, lazy-loaded map tracking, and optimized lean database query projections.',
@@ -131,11 +123,11 @@ export default function Home() {
       desc: 'Real-time GPS tracking on your order lifecycle from shop acceptance to doorstep delivery.',
       icon: Clock,
     },
-    {
-      title: 'Progressive Web App (PWA)',
-      desc: 'Installable mobile-first web app with offline capabilities and push alerts.',
-      icon: ShoppingBag,
-    },
+  
+   
+   
+   
+  
   ];
 
   const steps = [
@@ -180,7 +172,7 @@ export default function Home() {
       <section style={{ padding: '2.5rem 0', background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)', borderTop: '1px solid var(--border-color)', borderBottom: '1px solid var(--border-color)' }}>
         <div className="container">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.5rem', justifyContent: 'center' }}>
-            <Sparkles size={22} style={{ color: 'var(--primary)' }} />
+        
             <h2 style={{ fontSize: '1.5rem', fontWeight: '800', margin: 0, color: 'var(--text-primary)' }}>
               What's New in NearCart
             </h2>
@@ -292,7 +284,7 @@ export default function Home() {
               </p>
 
               <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'center', marginBottom: '2rem' }}>
-                {['Hyperlocal Delivery', 'Fast Checkout', 'Live Order Tracking', 'Mobile First', 'Push Alerts', 'Secure Payments'].map((tech) => (
+                {['Hyperlocal Delivery', 'Fast Checkout', 'Live Order Tracking', 'Secure Payments'].map((tech) => (
                   <span
                     key={tech}
                     style={{
@@ -343,10 +335,11 @@ export default function Home() {
                 </div>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '800', color: 'var(--text-primary)' }}>
-                    NearCart Platform Engineering
+                   NearCart
                   </h4>
                   <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                    Developer & Product Architecture Team • Full-Stack Local Delivery Infrastructure
+                    Only built for you
+                    Use this app for home services
                   </p>
                 </div>
               </div>
