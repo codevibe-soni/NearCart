@@ -30,6 +30,58 @@ const generateOrderNumber = () => {
  * @route   POST /api/orders/apply-coupon
  * @access  Private (Student)
  */
+// @route   GET /api/orders/available-coupons
+// @desc    Get active, eligible coupons for logged-in student dashboard popup
+// @access  Private (STUDENT only)
+export const getAvailableStudentCoupons = async (req, res, next) => {
+  try {
+    const now = new Date();
+
+    const coupons = await Coupon.find({
+      isActive: true,
+      startDate: { $lte: now },
+      endDate: { $gte: now },
+      $or: [
+        { usageLimit: null },
+        { $expr: { $lt: ['$usedCount', '$usageLimit'] } },
+      ],
+    })
+      .populate('shopId', 'name isActive isApproved')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const safeCoupons = coupons
+      .filter((c) => {
+        if (c.couponType === 'SHOP_SPECIFIC') {
+          return Boolean(c.shopId && c.shopId.isActive !== false && c.shopId.isApproved !== false);
+        }
+        return true;
+      })
+      .map((c) => ({
+        _id: c._id,
+        code: c.code,
+        couponType: c.couponType,
+        description: c.description || '',
+        discountType: c.discountType,
+        discountValue: c.discountValue,
+        minimumOrderAmount: c.minimumOrderAmount || 0,
+        maximumDiscount: c.maximumDiscount ?? null,
+        startDate: c.startDate,
+        endDate: c.endDate,
+        createdAt: c.createdAt,
+        shopId: c.couponType === 'SHOP_SPECIFIC' && c.shopId ? c.shopId._id : null,
+        shopName: c.couponType === 'GLOBAL' ? 'Available at all shops' : c.shopId?.name || 'Shop',
+      }));
+
+    return res.status(200).json({
+      success: true,
+      coupons: safeCoupons,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const applyCoupon = async (req, res) => {
   try {
     const { couponCode, subtotal, shopId } = req.body;

@@ -5,6 +5,7 @@ import {
   getStudentOrders,
   getOrderById,
   applyCoupon,
+  getAvailableStudentCoupons,
   cancelOrder,
   estimateDeliveryFee,
 } from '../controllers/orderController.js';
@@ -20,6 +21,7 @@ router.use(protect);
 // Student endpoints
 router.post('/delivery-estimate', authorizeRoles('STUDENT'), estimateDeliveryFee);
 router.post('/apply-coupon', authorizeRoles('STUDENT'), applyCoupon);
+router.get('/available-coupons', authorizeRoles('STUDENT'), getAvailableStudentCoupons);
 router.post('/', authorizeRoles('STUDENT'), createOrder);
 router.get('/', authorizeRoles('STUDENT'), getStudentOrders);
 router.patch('/:id/cancel', authorizeRoles('STUDENT'), cancelOrder);
