@@ -1610,7 +1610,23 @@ export default function Shopkeeper() {
                           </>
                         )}
                         {ord.orderStatus === 'PREPARING' && (
-                          <button onClick={() => handleUpdateOrderStatus(ord._id, 'READY_FOR_PICKUP')} className="btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>Mark Ready for Pickup</button>
+                          <>
+                            <button onClick={() => handleUpdateOrderStatus(ord._id, 'READY_FOR_PICKUP')} className="btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>Mark Ready for Pickup</button>
+                            <button onClick={() => {
+                              const reason = window.prompt('Reason for cancelling order:', 'Shop unable to fulfill order');
+                              if (reason !== null) {
+                                handleUpdateOrderStatus(ord._id, 'CANCELLED', reason);
+                              }
+                            }} className="btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', color: 'var(--danger)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>Cancel Order</button>
+                          </>
+                        )}
+                        {ord.orderStatus === 'READY_FOR_PICKUP' && (
+                          <button onClick={() => {
+                            const reason = window.prompt('Reason for cancelling order:', 'Shop unable to fulfill order');
+                            if (reason !== null) {
+                              handleUpdateOrderStatus(ord._id, 'CANCELLED', reason);
+                            }
+                          }} className="btn-secondary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', color: 'var(--danger)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>Cancel Order</button>
                         )}
                       </div>
                     </div>

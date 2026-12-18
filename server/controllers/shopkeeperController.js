@@ -1122,6 +1122,7 @@ export const updateOrderStatus = async (req, res, next) => {
       PLACED: ['SHOP_ACCEPTED', 'SHOP_REJECTED', 'CANCELLED'],
       SHOP_ACCEPTED: ['PREPARING', 'CANCELLED'],
       PREPARING: ['READY_FOR_PICKUP', 'CANCELLED'],
+      READY_FOR_PICKUP: ['CANCELLED'],
     };
 
     const allowed = ALLOWED_SHOP_TRANSITIONS[order.orderStatus] || [];

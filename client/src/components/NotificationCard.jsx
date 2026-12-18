@@ -10,6 +10,7 @@ import {
   CheckCircle,
   Loader2,
   AlertCircle,
+  X,
 } from 'lucide-react';
 
 export default function NotificationCard({
@@ -18,11 +19,13 @@ export default function NotificationCard({
   onNotificationClick,
 }) {
   const { user } = useAuth();
-  const { acceptOrder } = useNotifications();
+  const { acceptOrder, cancelOrder } = useNotifications();
 
   const [isAccepting, setIsAccepting] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   const [actionError, setActionError] = useState('');
   const [justAccepted, setJustAccepted] = useState(false);
+  const [justCancelled, setJustCancelled] = useState(false);
 
   // Extract related order details if present
   const order =
@@ -246,10 +249,49 @@ export default function NotificationCard({
     }
   };
 
+  // Handle direct Order Cancellation from Notification
+  const handleCancelOrder = async (e) => {
+    e.stopPropagation();
+    if (isCancelling || isAccepting) return;
+
+    const reason = window.prompt(
+      'Reason for cancelling order:',
+      'Shop unable to fulfill order'
+    );
+    if (reason === null) return;
+
+    setIsCancelling(true);
+    setActionError('');
+
+    try {
+      const shopId = order?.shop?._id || order?.shop;
+      const res = await cancelOrder(
+        orderId,
+        shopId,
+        reason.trim() || 'Cancelled by shopkeeper'
+      );
+      if (res && res.success) {
+        setJustCancelled(true);
+      }
+    } catch (err) {
+      console.error('Failed to cancel order from notification:', err);
+      setActionError(
+        err.message || 'Failed to cancel order. Click to try again.'
+      );
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
   // Eligibility for shopkeeper order acceptance button
   const isShopkeeper = user?.role === 'SHOPKEEPER';
   const isOrderNotification = notification.type === 'ORDER' && Boolean(orderId);
   const isPending = rawStatus === 'PLACED';
+  const isCancellableByShop =
+    !justCancelled &&
+    ['PLACED', 'SHOP_ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP'].includes(
+      rawStatus
+    );
   const isAlreadyAccepted =
     justAccepted ||
     [
@@ -507,46 +549,90 @@ export default function NotificationCard({
               gap: '0.3rem',
             }}
           >
-            {isPending ? (
-              <button
-                type="button"
-                onClick={handleAcceptOrder}
-                disabled={isAccepting}
-                style={{
-                  alignSelf: 'flex-start',
-                  padding: compact ? '0.3rem 0.65rem' : '0.4rem 0.9rem',
-                  fontSize: compact ? '0.74rem' : '0.82rem',
-                  fontWeight: '600',
-                  borderRadius: '0.375rem',
-                  border: 'none',
-                  background: 'var(--primary)',
-                  color: '#ffffff',
-                  cursor: isAccepting ? 'not-allowed' : 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  boxShadow: '0 1px 3px rgba(2, 132, 199, 0.25)',
-                  transition: 'background 0.15s ease, opacity 0.15s ease',
-                  opacity: isAccepting ? 0.75 : 1,
-                }}
-              >
-                {isAccepting ? (
-                  <>
-                    <Loader2
-                      size={compact ? 12 : 14}
-                      className="spin"
-                      style={{ animation: 'spin 1s linear infinite' }}
-                    />
-                    <span>Accepting...</span>
-                  </>
-                ) : (
-                  <>
-                    <Check size={compact ? 12 : 14} />
-                    <span>Accept Order</span>
-                  </>
-                )}
-              </button>
-            ) : justAccepted ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+              {isPending ? (
+                <button
+                  type="button"
+                  onClick={handleAcceptOrder}
+                  disabled={isAccepting || isCancelling}
+                  style={{
+                    alignSelf: 'flex-start',
+                    padding: compact ? '0.3rem 0.65rem' : '0.4rem 0.9rem',
+                    fontSize: compact ? '0.74rem' : '0.82rem',
+                    fontWeight: '600',
+                    borderRadius: '0.375rem',
+                    border: 'none',
+                    background: 'var(--primary)',
+                    color: '#ffffff',
+                    cursor: isAccepting || isCancelling ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    boxShadow: '0 1px 3px rgba(2, 132, 199, 0.25)',
+                    transition: 'background 0.15s ease, opacity 0.15s ease',
+                    opacity: isAccepting || isCancelling ? 0.75 : 1,
+                  }}
+                >
+                  {isAccepting ? (
+                    <>
+                      <Loader2
+                        size={compact ? 12 : 14}
+                        className="spin"
+                        style={{ animation: 'spin 1s linear infinite' }}
+                      />
+                      <span>Accepting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check size={compact ? 12 : 14} />
+                      <span>Accept Order</span>
+                    </>
+                  )}
+                </button>
+              ) : null}
+
+              {isCancellableByShop && (
+                <button
+                  type="button"
+                  onClick={handleCancelOrder}
+                  disabled={isCancelling || isAccepting}
+                  style={{
+                    alignSelf: 'flex-start',
+                    padding: compact ? '0.3rem 0.65rem' : '0.4rem 0.9rem',
+                    fontSize: compact ? '0.74rem' : '0.82rem',
+                    fontWeight: '600',
+                    borderRadius: '0.375rem',
+                    border: '1px solid rgba(239, 68, 68, 0.35)',
+                    background: '#fff5f5',
+                    color: 'var(--danger, #dc2626)',
+                    cursor: isCancelling || isAccepting ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    transition: 'background 0.15s ease, opacity 0.15s ease',
+                    opacity: isCancelling || isAccepting ? 0.75 : 1,
+                  }}
+                >
+                  {isCancelling ? (
+                    <>
+                      <Loader2
+                        size={compact ? 12 : 14}
+                        className="spin"
+                        style={{ animation: 'spin 1s linear infinite' }}
+                      />
+                      <span>Cancelling...</span>
+                    </>
+                  ) : (
+                    <>
+                      <X size={compact ? 12 : 14} />
+                      <span>Cancel Order</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            {!isPending && justAccepted ? (
               <div
                 style={{
                   alignSelf: 'flex-start',

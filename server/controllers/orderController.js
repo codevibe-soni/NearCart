@@ -1329,20 +1329,27 @@ export const cancelOrder = async (req, res) => {
       });
     }
 
-    // Cancellation check: Student can cancel ONLY when PLACED or SHOP_ACCEPTED
-    const CANCELLABLE_STATUSES = ['PLACED', 'SHOP_ACCEPTED'];
-    if (!CANCELLABLE_STATUSES.includes(order.orderStatus)) {
-      return res.status(400).json({
-        success: false,
-        message: `Order cannot be cancelled once it reaches ${order.orderStatus}`,
-      });
-    }
-
     // Already cancelled check
     if (['CANCELLED', 'SHOP_REJECTED'].includes(order.orderStatus)) {
       return res.status(400).json({
         success: false,
         message: 'Order is already cancelled',
+      });
+    }
+
+    // Completed order check
+    if (order.orderStatus === 'DELIVERED') {
+      return res.status(400).json({
+        success: false,
+        message: 'Completed orders cannot be cancelled.',
+      });
+    }
+
+    // Cancellation check: Student can cancel ONLY while order is PLACED
+    if (order.orderStatus !== 'PLACED') {
+      return res.status(400).json({
+        success: false,
+        message: 'This order has already been accepted by the shop and can no longer be cancelled by you.',
       });
     }
 

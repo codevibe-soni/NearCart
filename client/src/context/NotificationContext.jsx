@@ -230,6 +230,32 @@ export const NotificationProvider = ({ children }) => {
     return res;
   };
 
+  const cancelOrder = async (orderId, shopId, cancellationReason) => {
+    const shopParam = shopId ? `?shopId=${shopId}` : '';
+    const res = await api.patch(`/shopkeeper/orders/${orderId}/status${shopParam}`, {
+      orderStatus: 'CANCELLED',
+      cancellationReason: cancellationReason || 'Cancelled by shopkeeper',
+    });
+    if (res && res.success) {
+      setNotifications((prev) =>
+        prev.map((notif) => {
+          const notifOrderId = notif.relatedOrder?._id || notif.relatedOrder;
+          if (notifOrderId && notifOrderId.toString() === orderId.toString()) {
+            const updatedRelated = typeof notif.relatedOrder === 'object'
+              ? { ...notif.relatedOrder, orderStatus: 'CANCELLED' }
+              : { _id: orderId, orderStatus: 'CANCELLED' };
+            return {
+              ...notif,
+              relatedOrder: updatedRelated,
+            };
+          }
+          return notif;
+        })
+      );
+    }
+    return res;
+  };
+
   return (
     <NotificationContext.Provider
       value={{
@@ -244,6 +270,7 @@ export const NotificationProvider = ({ children }) => {
         markAllAsRead,
         setNotifications,
         acceptOrder,
+        cancelOrder,
       }}
     >
       {children}

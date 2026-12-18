@@ -227,7 +227,15 @@ export default function OrderDetailsPage() {
     minute: '2-digit',
   });
 
-  const isCancellable = ['PLACED', 'SHOP_ACCEPTED'].includes(order.orderStatus);
+  const isCancellable = order.orderStatus === 'PLACED';
+  const isAcceptedNonCancellable = [
+    'SHOP_ACCEPTED',
+    'PREPARING',
+    'READY_FOR_PICKUP',
+    'DELIVERY_ASSIGNED',
+    'PICKED_UP',
+    'OUT_FOR_DELIVERY',
+  ].includes(order.orderStatus);
 
   return (
     <div className="container" style={{ padding: '2.5rem 1rem', maxWidth: '750px', margin: '0 auto' }}>
@@ -284,6 +292,11 @@ export default function OrderDetailsPage() {
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '0.25rem' }}>
           Placed on {orderDate}
         </p>
+        {isAcceptedNonCancellable && (
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '0.5rem', fontStyle: 'italic' }}>
+            This order has already been accepted by the shop and can no longer be cancelled by you.
+          </p>
+        )}
       </div>
 
       {/* Cancellation / Rejection Banner */}
