@@ -1,4 +1,5 @@
 import React from 'react';
+import { Clock } from 'lucide-react';
 
 export function SearchBar({ value, onChange, onSubmit, placeholder = 'Search products, shops...' }) {
   const handleSubmit = (e) => {
@@ -415,6 +416,27 @@ export function ShopCard({ shop, onClick, promotions = [] }) {
         <span>★ {shop.rating?.toFixed(1) || '4.5'} ({shop.totalRatings || 0})</span>
         <span>Delivery: ₹{shop.deliveryFee || 0}</span>
       </div>
+      {currentlyOpen && (
+        <div style={{ marginTop: '0.55rem' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.2rem 0.55rem',
+              borderRadius: '9999px',
+              background: '#dcfce7',
+              color: '#15803d',
+              border: '1px solid #bbf7d0',
+              fontSize: '0.74rem',
+              fontWeight: '700',
+            }}
+          >
+            <Clock size={12} />
+            Delivered within 30–45 min
+          </span>
+        </div>
+      )}
     </div>
   );
 }

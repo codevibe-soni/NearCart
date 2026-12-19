@@ -10,10 +10,38 @@ import {
   isShopOpen,
   ClosedShopModal,
 } from '../components/StudentUIComponents';
-import { Store } from 'lucide-react';
+import { Store, MapPin, Navigation, X } from 'lucide-react';
 import CouponPopupModal from '../components/CouponPopupModal';
 import heroPoster from '../assets/hero-poster.jpg';
+import { detectUserLocality } from '../utils/locationService';
+import api from '../services/api';
 import './Student.css';
+
+const validateLocation = (loc) => {
+  if (!loc || typeof loc !== 'object') return null;
+  if (
+    loc.lat === null || loc.lat === '' || typeof loc.lat === 'boolean' ||
+    loc.lng === null || loc.lng === '' || typeof loc.lng === 'boolean'
+  ) {
+    return null;
+  }
+  const lat = Number(loc.lat);
+  const lng = Number(loc.lng);
+  const label = typeof loc.label === 'string' ? loc.label.trim() : '';
+  if (
+    !Number.isFinite(lat) ||
+    lat < -90 ||
+    lat > 90 ||
+    !Number.isFinite(lng) ||
+    lng < -180 ||
+    lng > 180 ||
+    (lat === 0 && lng === 0) ||
+    !label
+  ) {
+    return null;
+  }
+  return { lat, lng, label };
+};
 
 export default function Student() {
   const { user } = useAuth();
@@ -42,6 +70,46 @@ export default function Student() {
   const [loading, setLoading] = useState(() => !initialCachedShops);
   const [error, setError] = useState('');
   const [closedModalShop, setClosedModalShop] = useState(null);
+  const [userLocation, setUserLocation] = useState(() => {
+    try {
+      const saved = localStorage.getItem('nearcart_user_location');
+      if (!saved) return null;
+      const parsed = validateLocation(JSON.parse(saved));
+      if (!parsed) {
+        localStorage.removeItem('nearcart_user_location');
+        return null;
+      }
+      return parsed;
+    } catch {
+      try {
+        localStorage.removeItem('nearcart_user_location');
+      } catch {}
+      return null;
+    }
+  });
+  const [detectingLocation, setDetectingLocation] = useState(false);
+  const [locationError, setLocationError] = useState('');
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [showManualModal, setShowManualModal] = useState(false);
+  const [manualLat, setManualLat] = useState('');
+  const [manualLng, setManualLng] = useState('');
+  const [manualLabel, setManualLabel] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    api
+      .get('/addresses')
+      .then((res) => {
+        if (!cancelled && res?.success) {
+          setSavedAddresses(res.addresses || res.data || []);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
   const initialShopsFetchedRef = useRef(false);
   const shopsRef = useRef(shops);
   useEffect(() => {
@@ -155,17 +223,39 @@ export default function Student() {
     }
     if (
       lastFetchedFilterRef.current.category === selectedCategory &&
-      lastFetchedFilterRef.current.search === submittedSearch
+      lastFetchedFilterRef.current.search === submittedSearch &&
+      lastFetchedFilterRef.current.lat === (userLocation?.lat ?? null) &&
+      lastFetchedFilterRef.current.lng === (userLocation?.lng ?? null)
     ) {
       return;
     }
-    lastFetchedFilterRef.current = { category: selectedCategory, search: submittedSearch };
+    lastFetchedFilterRef.current = {
+      category: selectedCategory,
+      search: submittedSearch,
+      lat: userLocation?.lat ?? null,
+      lng: userLocation?.lng ?? null,
+    };
+
+    if (!userLocation) {
+      setShops([]);
+      setLoading(false);
+      return;
+    }
 
     let cancelled = false;
     const fetchShops = async () => {
       const shopParams = {};
       if (submittedSearch) shopParams.search = submittedSearch;
       if (selectedCategory) shopParams.category = selectedCategory;
+      if (
+        userLocation &&
+        typeof userLocation.lat === 'number' &&
+        typeof userLocation.lng === 'number'
+      ) {
+        shopParams.lat = userLocation.lat;
+        shopParams.lng = userLocation.lng;
+        shopParams.radiusKm = 10;
+      }
 
       const queryString = new URLSearchParams(shopParams).toString();
       const cached = readPublicCache(`shops:${queryString}`);
@@ -192,7 +282,41 @@ export default function Student() {
     };
     fetchShops();
     return () => { cancelled = true; };
-  }, [selectedCategory, submittedSearch, categoriesLoaded]);
+  }, [selectedCategory, submittedSearch, categoriesLoaded, userLocation]);
+
+  const handleDetectLocation = async () => {
+    if (detectingLocation) return;
+    setDetectingLocation(true);
+    setLocationError('');
+    try {
+      const loc = await detectUserLocality();
+      const nextLoc = validateLocation({
+        lat: loc.lat,
+        lng: loc.lng,
+        label: loc.locality || loc.city || 'Current location',
+      });
+      if (!nextLoc) {
+        setLocationError('Detected coordinates were invalid. Showing all shops.');
+        return;
+      }
+      setUserLocation(nextLoc);
+      try {
+        localStorage.setItem('nearcart_user_location', JSON.stringify(nextLoc));
+      } catch {}
+    } catch (err) {
+      setLocationError(err.message || "Location access wasn't available. Showing all shops.");
+    } finally {
+      setDetectingLocation(false);
+    }
+  };
+
+  const handleClearLocation = () => {
+    setUserLocation(null);
+    setLocationError('');
+    try {
+      localStorage.removeItem('nearcart_user_location');
+    } catch {}
+  };
 
   const handleCategorySelect = (catId) => {
     const nextCat = selectedCategory === catId ? '' : catId;
@@ -260,6 +384,198 @@ export default function Student() {
           />
         </div>
       </div>
+
+      {/* Location Selector Bar */}
+      <div
+        className="glass-card"
+        style={{
+          padding: '0.75rem 1rem',
+          marginBottom: '1.25rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+          <MapPin size={18} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+          <span style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-primary)' }}>
+            {userLocation
+              ? `Showing shops near ${userLocation.label} (10 km)`
+              : 'Select your location to discover shops within 10 km'}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={handleDetectLocation}
+            disabled={detectingLocation}
+            className="btn-secondary"
+            style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            <Navigation size={14} />
+            {detectingLocation ? 'Detecting...' : userLocation ? 'Change Location' : 'Use My Current Location (GPS)'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setManualLat(userLocation?.lat ? String(userLocation.lat) : '');
+              setManualLng(userLocation?.lng ? String(userLocation.lng) : '');
+              setManualLabel(userLocation?.label || '');
+              setLocationError('');
+              setShowManualModal(true);
+            }}
+            className="btn-secondary"
+            style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
+          >
+            Set Manually
+          </button>
+          {savedAddresses.length > 0 && (
+            <select
+              aria-label="Select saved address for discovery"
+              value=""
+              onChange={(e) => {
+                const addr = savedAddresses.find((a) => a._id === e.target.value);
+                if (!addr) return;
+                const coords = addr.location?.coordinates;
+                if (
+                  Array.isArray(coords) &&
+                  coords.length === 2 &&
+                  !(coords[0] === 0 && coords[1] === 0)
+                ) {
+                  const valid = validateLocation({
+                    lat: coords[1],
+                    lng: coords[0],
+                    label: addr.label || addr.hostelName || addr.city || 'Saved Address',
+                  });
+                  if (valid) {
+                    setUserLocation(valid);
+                    setLocationError('');
+                    try {
+                      localStorage.setItem('nearcart_user_location', JSON.stringify(valid));
+                    } catch {}
+                    return;
+                  }
+                }
+                setLocationError('Selected saved address has no valid coordinates. Showing all shops.');
+              }}
+              style={{
+                padding: '0.35rem 0.6rem',
+                fontSize: '0.8rem',
+                borderRadius: '0.375rem',
+                border: '1px solid var(--border-color)',
+                background: 'var(--surface)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <option value="">Use Saved Address...</option>
+              {savedAddresses.map((addr) => (
+                <option key={addr._id} value={addr._id}>
+                  {addr.label || 'Address'} - {addr.hostelName || addr.city || addr.fullAddress?.slice(0, 25)}
+                </option>
+              ))}
+            </select>
+          )}
+          {userLocation && (
+            <button
+              type="button"
+              onClick={handleClearLocation}
+              className="btn-secondary"
+              style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+              title="Clear location filter"
+            >
+              <X size={14} /> Clear
+            </button>
+          )}
+        </div>
+        {locationError && (
+          <p style={{ width: '100%', margin: 0, fontSize: '0.78rem', color: 'var(--danger)' }}>
+            {locationError}
+          </p>
+        )}
+      </div>
+
+      {/* Manual Location Modal */}
+      {showManualModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '1rem',
+          }}
+        >
+          <div className="glass-card" style={{ width: '100%', maxWidth: '400px', padding: '1.25rem', background: '#fff' }}>
+            <h3 style={{ margin: '0 0 0.75rem 0', fontSize: '1.05rem', fontWeight: '700' }}>
+              Set Discovery Location
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              <input
+                type="text"
+                placeholder="Area / Locality Label (e.g. Campus Gate)"
+                value={manualLabel}
+                onChange={(e) => setManualLabel(e.target.value)}
+                style={{ padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid var(--border-color)' }}
+              />
+              <input
+                type="number"
+                step="any"
+                placeholder="Latitude (-90 to 90)"
+                value={manualLat}
+                onChange={(e) => setManualLat(e.target.value)}
+                style={{ padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid var(--border-color)' }}
+              />
+              <input
+                type="number"
+                step="any"
+                placeholder="Longitude (-180 to 180)"
+                value={manualLng}
+                onChange={(e) => setManualLng(e.target.value)}
+                style={{ padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid var(--border-color)' }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.35rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowManualModal(false)}
+                  className="btn-secondary"
+                  style={{ padding: '0.4rem 0.8rem', fontSize: '0.82rem' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const valid = validateLocation({
+                      lat: manualLat,
+                      lng: manualLng,
+                      label: manualLabel || 'Custom Location',
+                    });
+                    if (!valid) {
+                      setLocationError('Please enter valid latitude (-90..90), longitude (-180..180), and label.');
+                      return;
+                    }
+                    setUserLocation(valid);
+                    setLocationError('');
+                    try {
+                      localStorage.setItem('nearcart_user_location', JSON.stringify(valid));
+                    } catch {}
+                    setShowManualModal(false);
+                  }}
+                  className="btn-primary"
+                  style={{ padding: '0.4rem 0.8rem', fontSize: '0.82rem' }}
+                >
+                  Apply Location
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Categories Horizontal Selector */}
       <div style={{ marginBottom: '2rem' }}>
@@ -340,7 +656,43 @@ export default function Student() {
           </div>
         </div>
 
-        {loading ? (
+        {!userLocation ? (
+          <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+            <MapPin size={28} style={{ color: 'var(--primary)', marginBottom: '0.5rem' }} />
+            <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.1rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+              Select Your Discovery Location
+            </h3>
+            <p style={{ margin: '0 0 1.15rem 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+              Choose your location to discover nearby shops within 10 km.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
+              <button
+                type="button"
+                onClick={handleDetectLocation}
+                disabled={detectingLocation}
+                className="btn-primary"
+                style={{ padding: '0.45rem 1rem', fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+              >
+                <Navigation size={14} />
+                {detectingLocation ? 'Detecting...' : 'Use My Current Location (GPS)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setManualLat('');
+                  setManualLng('');
+                  setManualLabel('');
+                  setLocationError('');
+                  setShowManualModal(true);
+                }}
+                className="btn-secondary"
+                style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }}
+              >
+                Choose Location Manually
+              </button>
+            </div>
+          </div>
+        ) : loading ? (
           <div className="shops-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.25rem' }}>
             {[1, 2, 3, 4].map((n) => (
               <div
@@ -364,15 +716,51 @@ export default function Student() {
             No shops available {selectedCategory ? `under category "${categoryTitle}"` : submittedSearch ? `matching "${submittedSearch}"` : 'at the moment'}.
           </div>
         ) : (
-          <div className="shops-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.25rem' }}>
-            {shops.map((shopItem) => (
-              <ShopCard
-                key={shopItem._id}
-                shop={shopItem}
-                onClick={() => handleShopClick(shopItem)}
-              />
-            ))}
-          </div>
+          <>
+            {(() => {
+              const nearbyShops = shops.filter((s) => !s.isLegacyFallback);
+              const legacyShops = shops.filter((s) => s.isLegacyFallback);
+              return (
+                <>
+                  {nearbyShops.length > 0 ? (
+                    <div className="shops-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.25rem' }}>
+                      {nearbyShops.map((shopItem) => (
+                        <ShopCard
+                          key={shopItem._id}
+                          shop={shopItem}
+                          onClick={() => handleShopClick(shopItem)}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+                      No verified shops found within 10 km of {userLocation.label}.
+                    </div>
+                  )}
+
+                  {legacyShops.length > 0 && (
+                    <div style={{ marginTop: '2.25rem' }}>
+                      <h3 style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>
+                        Other Available Shops
+                      </h3>
+                      <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0 0 1rem 0' }}>
+                        Shops without pinned map coordinates
+                      </p>
+                      <div className="shops-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.25rem' }}>
+                        {legacyShops.map((shopItem) => (
+                          <ShopCard
+                            key={shopItem._id}
+                            shop={shopItem}
+                            onClick={() => handleShopClick(shopItem)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </>
         )}
       </div>
 

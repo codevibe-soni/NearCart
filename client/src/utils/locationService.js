@@ -97,7 +97,17 @@ export async function detectUserLocality() {
           });
         } catch (err) {
           console.warn('Reverse geocoding warning:', err);
-          reject(new Error("Location access wasn't available. You can enter your address manually."));
+          resolve({
+            success: true,
+            locality: 'Current location',
+            fullAddress: 'Current location',
+            city: '',
+            state: '',
+            postalCode: '',
+            lat,
+            lng,
+            rawAddress: {},
+          });
         }
       },
       (error) => {
