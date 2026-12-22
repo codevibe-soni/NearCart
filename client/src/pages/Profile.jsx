@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import { LogOut, User, Mail, Phone, LogIn, KeyRound, CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
+import { LogOut, User, Mail, Phone, LogIn, KeyRound, CheckCircle2, ShieldCheck, ArrowRight, MapPin } from 'lucide-react';
 
 export default function Profile() {
   const { user, isAuthenticated, logout, refreshUser } = useAuth();
@@ -12,6 +12,29 @@ export default function Profile() {
   const [phoneInput, setPhoneInput] = useState(user?.phone && user?.phone !== '0000000000' ? user.phone : '');
   const [savingPhone, setSavingPhone] = useState(false);
   const [phoneError, setPhoneError] = useState('');
+  const [savedAddressCount, setSavedAddressCount] = useState(0);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?._id) {
+      setSavedAddressCount(0);
+      return;
+    }
+    let cancelled = false;
+    api
+      .get('/addresses')
+      .then((res) => {
+        if (!cancelled && res?.success) {
+          const list = res.addresses || res.data || [];
+          setSavedAddressCount(Array.isArray(list) ? list.length : 0);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSavedAddressCount(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, user?._id]);
 
   const handleSavePhone = async (e) => {
     e.preventDefault();
@@ -179,6 +202,21 @@ export default function Profile() {
             </select>
           </div>
         )}
+
+        {/* Saved Addresses Count */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', background: '#f8fafc', borderRadius: '0.75rem', border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div style={{ background: '#e0f2fe', padding: '0.75rem', borderRadius: '0.5rem', color: '#0284c7' }}>
+              <MapPin size={24} />
+            </div>
+            <div>
+              <p style={{ fontSize: '0.875rem', color: '#64748b', margin: '0 0 0.25rem 0' }}>Delivery Addresses</p>
+              <p style={{ fontSize: '1rem', fontWeight: '700', color: '#0f172a', margin: 0 }}>
+                Saved Addresses ({savedAddressCount})
+              </p>
+            </div>
+          </div>
+        </div>
 
         {/* Phone Number Item with Edit/Add capability */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', background: '#f8fafc', borderRadius: '0.75rem', border: '1px solid #e2e8f0' }}>
