@@ -16,12 +16,14 @@ import {
 
 const router = express.Router();
 
+// Public promotional coupon discovery (guests & logged-in customers)
+router.get('/available-coupons', getAvailableStudentCoupons);
+
 router.use(protect);
 
 // Student endpoints
 router.post('/delivery-estimate', authorizeRoles('STUDENT'), estimateDeliveryFee);
 router.post('/apply-coupon', authorizeRoles('STUDENT'), applyCoupon);
-router.get('/available-coupons', authorizeRoles('STUDENT'), getAvailableStudentCoupons);
 router.post('/', authorizeRoles('STUDENT'), createOrder);
 router.get('/', authorizeRoles('STUDENT'), getStudentOrders);
 router.patch('/:id/cancel', authorizeRoles('STUDENT'), cancelOrder);

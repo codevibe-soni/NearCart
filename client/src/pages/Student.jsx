@@ -11,7 +11,6 @@ import {
   ClosedShopModal,
 } from '../components/StudentUIComponents';
 import { Store, MapPin, Navigation, X } from 'lucide-react';
-import CouponPopupModal from '../components/CouponPopupModal';
 import heroPoster from '../assets/hero-poster.jpg';
 import { detectUserLocality } from '../utils/locationService';
 import api from '../services/api';
@@ -771,9 +770,6 @@ export default function Student() {
         onClose={() => setClosedModalShop(null)}
         onBrowseMenu={() => handleBrowseClosedShop(closedModalShop)}
       />
-
-      {/* Available Coupon Popup */}
-      <CouponPopupModal />
 
     </div>
   );

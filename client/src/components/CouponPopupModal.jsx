@@ -4,12 +4,11 @@ import { Tag, Copy, Check, X, Store, Sparkles, ArrowRight } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
-const DISMISSED_STORAGE_PREFIX = 'nearcart_dismissed_coupons_';
+const DISMISSED_STORAGE_KEY = 'nearcart_dismissed_coupons_session';
 
-const getDismissedIds = (userId) => {
-  if (!userId) return [];
+const getDismissedIds = () => {
   try {
-    const raw = localStorage.getItem(`${DISMISSED_STORAGE_PREFIX}${userId}`);
+    const raw = sessionStorage.getItem(DISMISSED_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -17,13 +16,13 @@ const getDismissedIds = (userId) => {
   }
 };
 
-const saveDismissedId = (userId, couponId) => {
-  if (!userId || !couponId) return;
+const saveDismissedId = (couponId) => {
+  if (!couponId) return;
   try {
-    const current = getDismissedIds(userId);
+    const current = getDismissedIds();
     if (!current.includes(couponId)) {
-      localStorage.setItem(
-        `${DISMISSED_STORAGE_PREFIX}${userId}`,
+      sessionStorage.setItem(
+        DISMISSED_STORAGE_KEY,
         JSON.stringify([...current, couponId])
       );
     }
@@ -40,7 +39,8 @@ export default function CouponPopupModal() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!isAuthenticated || !user?._id || user?.role !== 'STUDENT') return;
+    // Show for guests and STUDENT users; skip for internal staff portals
+    if (isAuthenticated && user?.role && user.role !== 'STUDENT') return;
 
     let cancelled = false;
 
@@ -50,7 +50,7 @@ export default function CouponPopupModal() {
         if (cancelled || !res?.success || !Array.isArray(res.coupons)) return;
 
         const nowMs = Date.now();
-        const dismissed = new Set(getDismissedIds(user._id));
+        const dismissed = new Set(getDismissedIds());
 
         const eligible = res.coupons.filter((c) => {
           if (!c?._id || dismissed.has(c._id)) return false;
@@ -65,7 +65,7 @@ export default function CouponPopupModal() {
           setActiveCoupon(eligible[0]);
         }
       } catch {
-        // Fail silently so dashboard shopping flow is never interrupted
+        // Fail silently so shopping flow is never interrupted
       }
     };
 
@@ -73,14 +73,14 @@ export default function CouponPopupModal() {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, user?._id, user?.role]);
+  }, [isAuthenticated, user?.role]);
 
   const handleDismiss = useCallback(() => {
-    if (activeCoupon?._id && user?._id) {
-      saveDismissedId(user._id, activeCoupon._id);
+    if (activeCoupon?._id) {
+      saveDismissedId(activeCoupon._id);
     }
     setActiveCoupon(null);
-  }, [activeCoupon, user?._id]);
+  }, [activeCoupon]);
 
   const handleCopyCode = async () => {
     if (!activeCoupon?.code) return;
@@ -96,8 +96,8 @@ export default function CouponPopupModal() {
   const handleUseCoupon = () => {
     if (!activeCoupon) return;
     const targetCoupon = activeCoupon;
-    if (targetCoupon._id && user?._id) {
-      saveDismissedId(user._id, targetCoupon._id);
+    if (targetCoupon._id) {
+      saveDismissedId(targetCoupon._id);
     }
     setActiveCoupon(null);
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import CouponPopupModal from '../components/CouponPopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import {
@@ -707,6 +708,7 @@ export default function MainLayout() {
           </div>
         )}
         <Outlet />
+        <CouponPopupModal />
       </main>
 
       <PwaInstallBanner />
