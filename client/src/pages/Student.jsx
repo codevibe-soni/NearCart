@@ -11,7 +11,7 @@ import {
   ClosedShopModal,
 } from '../components/StudentUIComponents';
 import { Store, MapPin, Navigation, X } from 'lucide-react';
-import heroPoster from '../assets/hero-poster.jpg';
+import HeroPosterCarousel from '../components/HeroPosterCarousel';
 import { detectUserLocality } from '../utils/locationService';
 import api from '../services/api';
 import './Student.css';
@@ -364,24 +364,23 @@ export default function Student() {
 
 
 <div className="container" style={{ padding: '2rem 0.5rem 4rem 0.5rem' }}>
-      {/* Promotional Poster Hero Banner & Search */}
+      {/* Promotional Poster Carousel */}
       <div className="hero-poster-wrapper">
-        <div className="hero-poster-card">
-          <img
-            src={heroPoster}
-            alt="NearCart - Everything You Need Just Around the Corner"
-            className="hero-poster-img"
-          />
-        </div>
+        <HeroPosterCarousel
+          onExplore={() => {
+            window.scrollTo({ top: 360, behavior: 'smooth' });
+          }}
+        />
+      </div>
 
-        <div className="hero-search-container">
-          <SearchBar
-            value={searchInput}
-            onChange={handleSearchInputChange}
-            onSubmit={handleSearchSubmit}
-            placeholder="Search shops & hotels by name or description..."
-          />
-        </div>
+      {/* Search Bar */}
+      <div className="hero-search-container">
+        <SearchBar
+          value={searchInput}
+          onChange={handleSearchInputChange}
+          onSubmit={handleSearchSubmit}
+          placeholder="Search shops & hotels by name or description..."
+        />
       </div>
 
       {/* Location Selector Bar */}

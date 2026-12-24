@@ -27,6 +27,7 @@ import analyticsRoutes from './routes/analyticsRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import announcementRoutes from './routes/announcementRoutes.js';
 import promotionRoutes from './routes/promotionRoutes.js';
+import posterRoutes from './routes/posterRoutes.js';
 
 import {
   errorHandler,
@@ -133,6 +134,8 @@ app.use('/api/announcements', announcementRoutes);
 app.use('/api/campaigns', announcementRoutes);
 
 app.use('/api/promotions', promotionRoutes);
+
+app.use('/api/posters', posterRoutes);
 
 // ===============================
 // TEMPORARY CLOUDINARY TEST

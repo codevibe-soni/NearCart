@@ -37,7 +37,7 @@
 .hero-search-container {
   width: 100%;
   max-width: 760px;
-  margin-top: 1.25rem;
+  margin: 0 auto 1.25rem auto;
 }
 
 /* Shop card premium adjustments */
